@@ -1,0 +1,56 @@
+[project]
+name = "green-batch-scheduler"
+version = "0.1.0"
+description = "Система энергоориентированного планирования пакетной обработки данных вычислительного кластера"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "jinja2",
+    "python-multipart",
+    "itsdangerous",
+    "sqlalchemy[asyncio]>=2",
+    "asyncpg",
+    "alembic",
+    "pydantic-settings",
+    "redis>=5",
+    "celery[redis]",
+    "simpy",
+    "boto3",
+    "argon2-cffi",
+    "cryptography",
+    "httpx",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "hypothesis",
+    "ruff",
+    "mypy",
+    "pre-commit",
+    "boto3-stubs[s3]",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.13"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["app.simulator.*", "app.scheduling.*", "app.toxicity.*"]
+strict = true
