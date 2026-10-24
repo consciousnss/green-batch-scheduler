@@ -1,4 +1,8 @@
-"""Тестовые пользователи: по одному на роль. Пароль берётся из SEED_PASSWORD."""
+"""Демо-данные: пользователи (по одному на роль) и заготовки профиля узла и тарифа.
+
+Пароль пользователей берётся из SEED_PASSWORD. Числовые значения профиля и тарифа — ЗАГЛУШКИ
+(в поле «источник» стоит TODO): их нужно заменить данными SPECpower / паспорта сервера / тарифа.
+"""
 
 import asyncio
 import sys
@@ -8,6 +12,7 @@ from sqlalchemy import select
 from app.audit import listeners
 from app.auth import service
 from app.auth.models import Role, User
+from app.catalog.models import NodeProfile, Tariff
 from app.core.config import get_settings
 from app.core.db import session_scope
 
@@ -31,6 +36,53 @@ async def seed_users(password: str) -> list[str]:
     return created
 
 
+PLACEHOLDER_SOURCE = "ЗАГЛУШКА (TODO): заменить значениями из SPECpower / паспорта сервера / тарифа"
+
+
+async def seed_catalog() -> list[str]:
+    created: list[str] = []
+    async with session_scope() as session:
+        if (
+            await session.scalar(select(NodeProfile.id).where(NodeProfile.name == "demo-node"))
+            is None
+        ):
+            session.add(
+                NodeProfile(
+                    name="demo-node",
+                    cores=32,
+                    p_idle_w=100.0,
+                    p_max_w=350.0,
+                    p_off_w=5.0,
+                    p_boot_w=200.0,
+                    boot_s=120.0,
+                    shutdown_s=60.0,
+                    source=PLACEHOLDER_SOURCE,
+                )
+            )
+            created.append("профиль узла demo-node")
+        if await session.scalar(select(Tariff.id).where(Tariff.name == "demo-tariff")) is None:
+            session.add(
+                Tariff(
+                    name="demo-tariff",
+                    zones=[
+                        {"name": "ночь", "start_hour": 0, "end_hour": 7, "rub_per_kwh": 3.0},
+                        {"name": "день", "start_hour": 7, "end_hour": 23, "rub_per_kwh": 6.0},
+                        {
+                            "name": "ночь (вечер)",
+                            "start_hour": 23,
+                            "end_hour": 24,
+                            "rub_per_kwh": 3.0,
+                        },
+                    ],
+                    co2_kg_per_kwh=0.4,
+                    source=PLACEHOLDER_SOURCE,
+                )
+            )
+            created.append("тариф demo-tariff")
+        await session.commit()
+    return created
+
+
 def main() -> int:
     password = get_settings().seed_password
     if not password:
@@ -39,6 +91,9 @@ def main() -> int:
     listeners.install()
     created = asyncio.run(seed_users(password))
     print("Созданы пользователи: " + (", ".join(created) or "нет (уже существуют)"))
+    catalog = asyncio.run(seed_catalog())
+    print("Созданы заготовки: " + (", ".join(catalog) or "нет (уже существуют)"))
+    print("Внимание: значения профиля узла и тарифа — заглушки, замените их в разделе «Каталог».")
     return 0
 
 

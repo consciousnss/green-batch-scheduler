@@ -31,4 +31,4 @@ seed:
 	uv run python -m app.auth.seed
 
 data:
-	@echo "TODO(M2): генератор демо-датасетов и загрузка SWF-трассы" && exit 1
+	uv run python -m app.inventory.demo_data --force
