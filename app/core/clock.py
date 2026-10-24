@@ -22,3 +22,7 @@ class FakeClock:
 
     def advance(self, delta: timedelta) -> None:
         self._now += delta
+
+
+def utcnow() -> datetime:
+    return SystemClock().now()
