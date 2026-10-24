@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-4">Пользователи и роли</h1>
+<div class="overflow-x-auto bg-base-100 rounded-box shadow mb-6">
+  <table class="table">
+    <thead><tr><th>ID</th><th>Логин</th><th>Роль</th><th>Статус</th><th>Создан</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.login }}</td>
+        <td>
+          <form method="post" action="/admin/users/{{ u.id }}/role" class="flex gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <select name="role" class="select select-bordered select-sm">
+              {% for code, label in roles.items() %}
+              <option value="{{ code.value }}" {% if code == u.role %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-sm" type="submit">Сменить</button>
+          </form>
+        </td>
+        <td>{{ "активен" if u.is_active else "отключён" }}</td>
+        <td>{{ u.created_at.strftime("%d.%m.%Y %H:%M") }}</td>
+        <td>
+          <form method="post" action="/admin/users/{{ u.id }}/active">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="active" value="{{ 'false' if u.is_active else 'true' }}">
+            <button class="btn btn-sm btn-outline" type="submit">{{ "Отключить" if u.is_active else "Включить" }}</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<form method="post" action="/admin/users" class="card bg-base-100 shadow max-w-xl">
+  <div class="card-body">
+    <h2 class="card-title">Новый пользователь</h2>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input class="input input-bordered" name="login" placeholder="Логин" required maxlength="64">
+    <input class="input input-bordered" type="password" name="password" placeholder="Пароль (не короче 8 символов)" required minlength="8" autocomplete="new-password">
+    <select name="role" class="select select-bordered">
+      {% for code, label in roles.items() %}<option value="{{ code.value }}">{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit">Создать</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Журналы{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-4">Журналы</h1>
+<div role="tablist" class="tabs tabs-boxed mb-4 w-fit">
+  <a role="tab" class="tab {% if tab == 'changes' %}tab-active{% endif %}" href="/audit?tab=changes">Изменения</a>
+  <a role="tab" class="tab {% if tab == 'access' %}tab-active{% endif %}" href="/audit?tab=access">Доступ</a>
+</div>
+<div class="overflow-x-auto bg-base-100 rounded-box shadow">
+  <table class="table table-sm">
+    {% if tab == 'changes' %}
+    <thead><tr><th>Время</th><th>Кто</th><th>Объект</th><th>Действие</th><th>Изменения (было → стало)</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.ts.strftime("%d.%m.%Y %H:%M:%S") }}</td>
+        <td>{{ logins.get(r.user_id, "система") }}</td>
+        <td>{{ r.entity }} #{{ r.entity_id }}</td>
+        <td>{{ r.action }}</td>
+        <td>{% for field, pair in r.diff.items() %}<div><code>{{ field }}</code>: {{ pair[0] }} → {{ pair[1] }}</div>{% endfor %}</td>
+      </tr>
+    {% else %}<tr><td colspan="5">Записей пока нет.</td></tr>
+    {% endfor %}
+    </tbody>
+    {% else %}
+    <thead><tr><th>Время</th><th>Кто</th><th>Метод</th><th>Маршрут</th><th>Статус</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.ts.strftime("%d.%m.%Y %H:%M:%S") }}</td>
+        <td>{{ logins.get(r.user_id, "аноним") }}</td>
+        <td>{{ r.method }}</td><td>{{ r.route }}</td><td>{{ r.status }}</td>
+      </tr>
+    {% else %}<tr><td colspan="5">Записей пока нет.</td></tr>
+    {% endfor %}
+    </tbody>
+    {% endif %}
+  </table>
+</div>
+<div class="join mt-4">
+  {% if page > 1 %}<a class="btn btn-sm join-item" href="/audit?tab={{ tab }}&page={{ page - 1 }}">←</a>{% endif %}
+  <span class="btn btn-sm join-item no-animation">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn btn-sm join-item" href="/audit?tab={{ tab }}&page={{ page + 1 }}">→</a>{% endif %}
+</div>
+{% endblock %}
