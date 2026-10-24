@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Об авторе{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow max-w-2xl">
+  <div class="card-body">
+    <h1 class="card-title">Об авторе</h1>
+    <dl class="grid grid-cols-3 gap-2">
+      {% for label, value in fields %}
+      <dt class="font-semibold">{{ label }}</dt>
+      <dd class="col-span-2">{{ value or "не указано" }}</dd>
+      {% endfor %}
+    </dl>
+  </div>
+</div>
+{% endblock %}
