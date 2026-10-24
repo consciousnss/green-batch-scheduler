@@ -13,7 +13,14 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://app:app@localhost:5432/app"
     redis_url: str = "redis://localhost:6379/0"
 
+    # NullPool нужен тестам: соединения asyncpg привязаны к event loop
+    db_null_pool: bool = False
+
     secret_key: str = "change-me"
+    session_max_age_s: int = 8 * 3600
+    login_max_failures: int = 5
+    login_block_s: int = 900
+    seed_password: str = ""
     fernet_key: str = ""
     backup_key: str = ""
 

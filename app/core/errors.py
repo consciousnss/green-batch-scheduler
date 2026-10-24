@@ -10,6 +10,16 @@ class AppError(Exception):
         super().__init__(self.message)
 
 
+class NotAuthenticated(AppError):
+    status_code = 401
+    default_message = "Требуется вход в систему."
+
+
+class TooManyRequests(AppError):
+    status_code = 429
+    default_message = "Слишком много попыток. Повторите позже."
+
+
 class ValidationFailed(AppError):
     status_code = 422
     default_message = "Некорректные данные."
