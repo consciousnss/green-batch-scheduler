@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Трасса {{ trace.name }}{% endblock %}
+{% block content %}
+{% set r = trace.report %}
+<div class="card bg-base-100 shadow max-w-2xl">
+  <div class="card-body">
+    <h1 class="card-title">Трасса «{{ trace.name }}»</h1>
+    <p>Импортировано заданий: <strong>{{ trace.jobs_count }}</strong> из {{ r.get('total_lines', '—') }} строк.</p>
+    <h2 class="font-semibold mt-2">Отчёт об отброшенных строках ({{ r.get('dropped_total', 0) }})</h2>
+    <ul class="list-disc ml-6">
+      <li>неверный формат строки: {{ r.get('dropped', {}).get('bad_format', 0) }}</li>
+      <li>нулевое или неизвестное время выполнения: {{ r.get('dropped', {}).get('bad_runtime', 0) }}</li>
+      <li>неизвестное число процессоров: {{ r.get('dropped', {}).get('bad_procs', 0) }}</li>
+      <li>неверное время поступления: {{ r.get('dropped', {}).get('bad_submit', 0) }}</li>
+      <li>отменённые задания: {{ r.get('dropped', {}).get('cancelled', 0) }}</li>
+    </ul>
+    <p class="mt-2">Запрошенное время заменено фактическим у {{ r.get('requested_time_filled', 0) }} заданий.</p>
+    <p>Seed: {{ r.get('seed') }}, доля откладываемых: {{ r.get('deferrable_share') }}.</p>
+    <div class="flex gap-2 mt-2">
+      <a class="btn" href="/catalog/traces">К трассам</a>
+      <a class="btn btn-outline" href="/catalog/jobs?trace={{ trace.id }}">Задания трассы</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

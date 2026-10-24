@@ -27,7 +27,7 @@ class Filter:
     label: str
     kind: Literal["text", "number", "date"]
     column: str
-    op: Literal["ilike", "ge", "le"]
+    op: Literal["ilike", "eq", "ge", "le"]
     factor: float = 1.0  # множитель: введённое значение * factor → значение в БД (МБ → байты)
 
 
@@ -169,7 +169,7 @@ JOBS = EntitySpec(
     ),
     search=("command_hash",),
     filters=(
-        Filter("trace", "Трасса (ID)", "number", "trace_id", "ge"),
+        Filter("trace", "Трасса (ID)", "number", "trace_id", "eq"),
         Filter("procs_min", "Ядер от", "number", "procs", "ge"),
         Filter("procs_max", "Ядер до", "number", "procs", "le"),
     ),
