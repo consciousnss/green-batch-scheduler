@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth.deps import require_login
 from app.core.config import get_settings
 from app.core.errors import NotFound
 from app.main import create_app
@@ -11,8 +12,10 @@ def client() -> TestClient:
     return TestClient(create_app(), raise_server_exceptions=False)
 
 
-def test_index_ok(client: TestClient) -> None:
-    assert client.get("/").status_code == 200
+def test_index_requires_login(client: TestClient) -> None:
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
 
 
 def test_health_ok(client: TestClient) -> None:
@@ -49,6 +52,7 @@ def test_404_htmx_returns_toast(client: TestClient) -> None:
 
 def test_app_error_and_unhandled_error() -> None:
     app = create_app()
+    app.dependency_overrides[require_login] = lambda: None  # проверяем только обработчики ошибок
 
     @app.get("/_not_found")
     async def _nf() -> None:
