@@ -1,13 +1,37 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from starlette.middleware.sessions import SessionMiddleware
 
+from app.audit import listeners
+from app.audit.middleware import AccessLogMiddleware
+from app.audit.router import router as audit_router
+from app.auth.deps import csrf_protect, require_login
+from app.auth.router import router as auth_router
+from app.core.config import get_settings
 from app.web.errors import register_error_handlers
-from app.web.router import router
+from app.web.router import router as web_router
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="green-batch-scheduler")
+    settings = get_settings()
+    listeners.install()
+    # Порядок зависимостей важен: сначала вход (401 → /login), затем CSRF
+    app = FastAPI(
+        title="green-batch-scheduler",
+        dependencies=[Depends(require_login), Depends(csrf_protect)],
+    )
     register_error_handlers(app)
-    app.include_router(router)
+    app.include_router(web_router)
+    app.include_router(auth_router)
+    app.include_router(audit_router)
+    # Последний добавленный — внешний: сессия оборачивает журнал доступа
+    app.add_middleware(AccessLogMiddleware)
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.secret_key,
+        max_age=settings.session_max_age_s,
+        same_site="lax",
+        https_only=False,  # TODO(M8): включить за TLS-терминатором на демо-стенде
+    )
     return app
 
 

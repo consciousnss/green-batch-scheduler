@@ -17,6 +17,20 @@ async def index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request, "index.html")
 
 
+@router.get("/about", response_class=HTMLResponse)
+async def about(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> HTMLResponse:
+    fields = [
+        ("ФИО", settings.author_name),
+        ("Группа", settings.author_group),
+        ("Контакты", settings.author_contacts),
+        ("Опыт", settings.author_experience),
+        ("Даты выполнения работ", settings.author_dates),
+    ]
+    return templates.TemplateResponse(request, "about.html", {"fields": fields})
+
+
 @router.get("/health")
 async def health(
     session: Annotated[AsyncSession, Depends(get_session)],
