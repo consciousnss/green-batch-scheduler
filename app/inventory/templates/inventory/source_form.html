@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Изменить' if editing else 'Добавить' }} источник{% endblock %}
+{% block content %}
+<form method="post" action="{{ action }}" class="card bg-base-100 shadow max-w-2xl"
+      x-data="{ kind: '{{ values.get('kind', 'fs') }}' }">
+  <div class="card-body">
+    <h1 class="card-title">{{ 'Изменить' if editing else 'Добавить' }} источник</h1>
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="form-control">
+      <span class="label-text">Название *</span>
+      <input class="input input-bordered" name="name" value="{{ values.get('name', '') }}" required maxlength="128">
+    </label>
+    <label class="form-control">
+      <span class="label-text">Тип *</span>
+      {% if editing %}
+      <input type="hidden" name="kind" value="{{ values.get('kind') }}">
+      <input class="input input-bordered" value="{{ 'каталог ФС' if values.get('kind') == 'fs' else 'S3-бакет' }}" disabled>
+      {% else %}
+      <select class="select select-bordered" name="kind" x-model="kind">
+        <option value="fs">Каталог файловой системы</option>
+        <option value="s3">S3-бакет</option>
+      </select>
+      {% endif %}
+    </label>
+    <div x-show="kind === 'fs'" class="form-control">
+      <label class="form-control">
+        <span class="label-text">Каталог (внутри DATASETS_DIR) *</span>
+        <input class="input input-bordered" name="fs_path" value="{{ values.get('fs_path', '') }}">
+      </label>
+    </div>
+    <div x-show="kind === 's3'" class="flex flex-col gap-3">
+      <input class="input input-bordered" name="s3_endpoint" placeholder="Адрес (http://host:8333)" value="{{ values.get('s3_endpoint', '') }}">
+      <input class="input input-bordered" name="s3_bucket" placeholder="Бакет *" value="{{ values.get('s3_bucket', '') }}">
+      <input class="input input-bordered" name="s3_prefix" placeholder="Префикс" value="{{ values.get('s3_prefix', '') }}">
+      <input class="input input-bordered" name="s3_access_key" placeholder="Access key{{ ' (пусто — не менять)' if editing else '' }}" autocomplete="off">
+      <input class="input input-bordered" type="password" name="s3_secret_key" placeholder="Secret key{{ ' (пусто — не менять)' if editing else '' }}" autocomplete="new-password">
+      <span class="label-text-alt">Ключи хранятся в БД в зашифрованном виде и не показываются.</span>
+    </div>
+    <div class="flex gap-2 mt-2">
+      <button class="btn btn-primary" type="submit">Сохранить</button>
+      <a class="btn" href="/catalog/sources">Отмена</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

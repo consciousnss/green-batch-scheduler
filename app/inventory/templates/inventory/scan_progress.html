@@ -1,0 +1,18 @@
+{# Фрагмент прогресса; пока задача не завершена, опрашивает сервер раз в секунду #}
+<div id="scan-progress"
+     {% if not finished %}hx-get="/catalog/sources/scan/{{ task_id }}?source={{ source|urlencode }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
+  {% if progress.state == 'failed' %}
+  <div class="alert alert-error" role="alert">Сканирование не удалось: {{ progress.message }}</div>
+  {% elif progress.state == 'done' %}
+  <div class="alert alert-success">{{ progress.message }}</div>
+  {% else %}
+  <p>{{ progress.message or 'Ожидание запуска…' }}</p>
+  {% if progress.total %}
+  <progress class="progress progress-primary w-full" value="{{ progress.done }}" max="{{ progress.total }}"></progress>
+  <p class="text-sm">{{ progress.done }} из {{ progress.total }}</p>
+  {% else %}
+  <progress class="progress progress-primary w-full"></progress>
+  <p class="text-sm">Обработано объектов: {{ progress.done }}</p>
+  {% endif %}
+  {% endif %}
+</div>

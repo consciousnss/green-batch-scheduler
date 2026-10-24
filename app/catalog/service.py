@@ -54,6 +54,8 @@ def _filter_clause(spec: EntitySpec, flt: Filter, raw: str) -> ColumnElement[boo
             return column.ilike(f"%{raw}%")  # type: ignore[no-any-return]
         if flt.kind == "number":
             value = float(raw.replace(",", ".")) * flt.factor
+            if flt.op == "eq":
+                return column == value  # type: ignore[no-any-return]
             return column >= value if flt.op == "ge" else column <= value  # type: ignore[no-any-return]
         day = datetime.fromisoformat(raw).replace(tzinfo=UTC)
     except ValueError:

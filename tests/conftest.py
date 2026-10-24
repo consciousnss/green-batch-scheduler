@@ -1,11 +1,14 @@
 import asyncio
 import os
+import tempfile
 from collections.abc import Awaitable, Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 from alembic import command
 from alembic.config import Config as AlembicConfig
+from cryptography.fernet import Fernet
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -27,6 +30,10 @@ def _test_database_url() -> str:
 
 
 os.environ["DATABASE_URL"] = _test_database_url()
+# Ключ шифрования и корень датасетов — только для тестов (во временном каталоге)
+os.environ["FERNET_KEY"] = Fernet.generate_key().decode()
+DATASETS_ROOT = Path(tempfile.mkdtemp(prefix="gbs-datasets-"))
+os.environ["DATASETS_DIR"] = str(DATASETS_ROOT)
 
 from app.core import db  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
