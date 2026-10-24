@@ -40,15 +40,22 @@ async def login_submit(
     password: Annotated[str, Form()],
 ) -> Response:
     ip = _client_ip(request)
-    limiter = LoginRateLimiter(redis, settings.login_max_failures, settings.login_block_s)
-    await limiter.check(ip)
+    limiter = (
+        LoginRateLimiter(redis, settings.login_max_failures, settings.login_block_s)
+        if settings.login_rate_limit_enabled
+        else None
+    )
+    if limiter:
+        await limiter.check(ip)
     user = await service.authenticate(session, login, password)
     if user is None:
-        await limiter.register_failure(ip)
+        if limiter:
+            await limiter.register_failure(ip)
         return templates.TemplateResponse(
             request, "auth/login.html", {"error": "Неверный логин или пароль."}, status_code=401
         )
-    await limiter.reset(ip)
+    if limiter:
+        await limiter.reset(ip)
     request.session.clear()  # новая сессия при входе (защита от фиксации сессии)
     request.session["user_id"] = user.id
     ensure_csrf(request.session)

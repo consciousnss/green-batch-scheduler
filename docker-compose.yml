@@ -6,6 +6,9 @@ x-app: &app
   environment: &app-env
     DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@postgres:5432/${POSTGRES_DB:-app}
     REDIS_URL: redis://redis:6379/0
+    # Compose используется для разработки и демо: ограничение попыток входа выключено.
+    # Для боевого запуска: LOGIN_RATE_LIMIT_ENABLED=true
+    LOGIN_RATE_LIMIT_ENABLED: ${LOGIN_RATE_LIMIT_ENABLED:-false}
   depends_on:
     postgres:
       condition: service_healthy
