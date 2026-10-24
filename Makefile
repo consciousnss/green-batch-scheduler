@@ -28,7 +28,7 @@ revision:
 	uv run alembic revision --autogenerate -m "$(m)"
 
 seed:
-	@echo "TODO(M1): тестовые пользователи 4 ролей и демо-данные" && exit 1
+	uv run python -m app.auth.seed
 
 data:
 	@echo "TODO(M2): генератор демо-датасетов и загрузка SWF-трассы" && exit 1

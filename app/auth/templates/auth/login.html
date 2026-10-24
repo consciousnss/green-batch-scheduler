@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow max-w-sm mx-auto">
+  <form method="post" action="/login" class="card-body">
+    <h1 class="card-title">Вход в систему</h1>
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="form-control">
+      <span class="label-text">Логин</span>
+      <input class="input input-bordered" name="login" autocomplete="username" required autofocus>
+    </label>
+    <label class="form-control">
+      <span class="label-text">Пароль</span>
+      <input class="input input-bordered" type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn btn-primary mt-2" type="submit">Войти</button>
+  </form>
+</div>
+{% endblock %}
