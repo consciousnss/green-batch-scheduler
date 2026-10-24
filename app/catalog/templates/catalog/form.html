@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Изменить' if item_id else 'Добавить' }}: {{ spec.title_one }}{% endblock %}
+{% block content %}
+<form method="post" action="{{ action }}" class="card bg-base-100 shadow max-w-2xl">
+  <div class="card-body">
+    <h1 class="card-title">{{ 'Изменить' if item_id else 'Добавить' }}: {{ spec.title_one }}</h1>
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% for f in fields %}
+    {% if f.kind == 'bool' %}
+    <label class="label cursor-pointer justify-start gap-3">
+      <input type="checkbox" class="checkbox" name="{{ f.name }}" value="true" {% if values.get(f.name) %}checked{% endif %}>
+      <span class="label-text">{{ f.label }}</span>
+    </label>
+    {% else %}
+    <label class="form-control">
+      <span class="label-text">{{ f.label }}{% if f.required %} *{% endif %}</span>
+      {% if f.kind == 'textarea' %}
+      <textarea class="textarea textarea-bordered" rows="4" name="{{ f.name }}" {% if f.required %}required{% endif %}>{{ values.get(f.name, '') }}</textarea>
+      {% elif f.kind == 'select' %}
+      <select class="select select-bordered" name="{{ f.name }}">
+        {% for code, label in f.choices %}
+        <option value="{{ code }}" {% if values.get(f.name, 'active') == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% else %}
+      <input class="input input-bordered" name="{{ f.name }}" value="{{ values.get(f.name, '') }}"
+             type="{{ {'number': 'number', 'datetime': 'datetime-local'}.get(f.kind, 'text') }}"
+             {% if f.kind == 'number' %}step="any"{% endif %} {% if f.required %}required{% endif %}>
+      {% endif %}
+      {% if f.help %}<span class="label-text-alt mt-1">{{ f.help }}</span>{% endif %}
+    </label>
+    {% endif %}
+    {% endfor %}
+    <div class="flex gap-2 mt-2">
+      <button class="btn btn-primary" type="submit">Сохранить</button>
+      <a class="btn" href="/catalog/{{ spec.key }}">Отмена</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -6,6 +6,7 @@ from app.audit.middleware import AccessLogMiddleware
 from app.audit.router import router as audit_router
 from app.auth.deps import csrf_protect, require_login
 from app.auth.router import router as auth_router
+from app.catalog.router import router as catalog_router
 from app.core.config import get_settings
 from app.web.errors import register_error_handlers
 from app.web.router import router as web_router
@@ -23,6 +24,7 @@ def create_app() -> FastAPI:
     app.include_router(web_router)
     app.include_router(auth_router)
     app.include_router(audit_router)
+    app.include_router(catalog_router)
     # Последний добавленный — внешний: сессия оборачивает журнал доступа
     app.add_middleware(AccessLogMiddleware)
     app.add_middleware(

@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,3 +34,22 @@ templates = Jinja2Templates(
     directory=[str(p) for p in sorted(APP_DIR.glob("*/templates"))],
     context_processors=[_context],
 )
+
+
+def _fmt_bytes(value: int | None) -> str:
+    if value is None:
+        return ""
+    size = float(value)
+    for unit in ("Б", "КБ", "МБ", "ГБ", "ТБ"):
+        if size < 1024 or unit == "ТБ":
+            return f"{int(size)} {unit}" if unit == "Б" else f"{size:.1f} {unit}"
+        size /= 1024
+    return ""
+
+
+def _fmt_dt(value: datetime | None) -> str:
+    return value.strftime("%d.%m.%Y %H:%M") if value else ""
+
+
+templates.env.filters["fmt_bytes"] = _fmt_bytes
+templates.env.filters["fmt_dt"] = _fmt_dt

@@ -4,16 +4,37 @@ from collections.abc import Awaitable, Callable, Iterator
 from typing import Any
 
 import pytest
+from alembic import command
+from alembic.config import Config as AlembicConfig
 from redis.asyncio import Redis
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
 
 # До импорта приложения: NullPool, чтобы соединения не жили дольше своего event loop
 os.environ["DB_NULL_POOL"] = "1"
 
+
+def _test_database_url() -> str:
+    """Тесты работают в отдельной БД `<имя>_test`, чтобы не мешать dev-стеку."""
+    from app.core.config import Settings
+
+    explicit = os.environ.get("TEST_DATABASE_URL")
+    if explicit:
+        return explicit
+    base = make_url(os.environ.get("DATABASE_URL", Settings(_env_file=None).database_url))
+    return base.set(database=f"{base.database}_test").render_as_string(hide_password=False)
+
+
+os.environ["DATABASE_URL"] = _test_database_url()
+
 from app.core import db  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 
-TABLES = "audit.change_log, audit.access_log, auth.users"
+TABLES = (
+    "audit.change_log, audit.access_log, auth.users, catalog.datasets, catalog.jobs, "
+    "catalog.sources, catalog.traces, catalog.node_profiles, catalog.tariffs"
+)
 
 
 def run[T](coro: Awaitable[T]) -> T:
@@ -30,6 +51,28 @@ async def _reset() -> None:
             await r.delete(key)
     finally:
         await r.aclose()
+
+
+async def _ensure_database(url: str) -> None:
+    target = make_url(url)
+    admin = create_async_engine(target.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    try:
+        async with admin.connect() as conn:
+            exists = await conn.scalar(
+                text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": target.database}
+            )
+            if not exists:
+                await conn.execute(text(f'CREATE DATABASE "{target.database}"'))
+    finally:
+        await admin.dispose()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def test_database() -> None:
+    """Создать тестовую БД (если нет) и привести схему к последней миграции."""
+    get_settings.cache_clear()
+    asyncio.run(_ensure_database(get_settings().database_url))
+    command.upgrade(AlembicConfig("alembic.ini"), "head")
 
 
 @pytest.fixture(autouse=True)

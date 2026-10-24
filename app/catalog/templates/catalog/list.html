@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ spec.title }}{% endblock %}
+{% block content %}
+{% set params = page.params %}
+<div class="flex items-center justify-between mb-4">
+  <h1 class="text-2xl font-bold">{{ spec.title }}</h1>
+  <div class="flex gap-2">
+    {% if spec.key == 'traces' and can_edit %}
+    <a class="btn btn-primary" href="/catalog/traces/import">Импортировать трассу</a>
+    {% endif %}
+    {% if can_edit and spec.creatable %}
+    <a class="btn btn-primary" href="/catalog/{{ spec.key }}/new">Добавить</a>
+    {% endif %}
+  </div>
+</div>
+<form class="flex flex-wrap items-end gap-3 mb-4" method="get" action="/catalog/{{ spec.key }}"
+      hx-get="/catalog/{{ spec.key }}" hx-target="#table" hx-swap="outerHTML" hx-push-url="true"
+      hx-trigger="input delay:300ms, change">
+  <input type="hidden" name="sort" value="{{ params.sort or '' }}">
+  <input type="hidden" name="dir" value="{{ params.direction }}">
+  <label class="form-control">
+    <span class="label-text">Поиск</span>
+    <input class="input input-bordered input-sm" type="search" name="q" value="{{ params.q }}" placeholder="Поиск…">
+  </label>
+  {% for f in spec.filters %}
+  <label class="form-control">
+    <span class="label-text">{{ f.label }}</span>
+    <input class="input input-bordered input-sm" name="{{ f.name }}"
+           type="{{ 'date' if f.kind == 'date' else ('number' if f.kind == 'number' else 'text') }}"
+           {% if f.kind == 'number' %}step="any"{% endif %} value="{{ params.filters.get(f.name, '') }}">
+  </label>
+  {% endfor %}
+  <noscript><button class="btn btn-sm" type="submit">Найти</button></noscript>
+</form>
+{% include "partials/table.html" %}
+{% endblock %}
