@@ -61,3 +61,11 @@ async def set_active(session: AsyncSession, actor_id: int, user_id: int, active:
     user.is_active = active
     await session.flush()
     return user
+
+
+async def get_logins(session: AsyncSession, user_ids: set[int]) -> dict[int, str]:
+    """Логины по id — для журналов (другие модули не лезут в таблицу users напрямую)."""
+    if not user_ids:
+        return {}
+    rows = await session.execute(select(User.id, User.login).where(User.id.in_(user_ids)))
+    return {uid: login for uid, login in rows}
