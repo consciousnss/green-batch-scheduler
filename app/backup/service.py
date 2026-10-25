@@ -558,10 +558,18 @@ async def unbacked_bytes(
     if state is None:
         return sum(r.size_bytes or 0 for r in rows)
     settings = settings or get_settings()
-    crypto = crypto or get_crypto()
     prefixes: dict[int, str | None] = {}
+    try:
+        crypto = crypto or get_crypto()
+    except AppError:
+        crypto = None  # нет FERNET_KEY: параметры источников не прочитать, покрытие неизвестно
     for source in await session.scalars(select(Source)):
-        prefixes[source.id] = _source_prefix(source, crypto, settings.datasets_dir)
+        try:
+            prefixes[source.id] = (
+                _source_prefix(source, crypto, settings.datasets_dir) if crypto else None
+            )
+        except AppError:
+            prefixes[source.id] = None
     uncovered = 0
     for r in rows:
         prefix = prefixes.get(r.source_id) if r.source_id is not None else None

@@ -88,3 +88,19 @@ def test_overdue_bytes_follow_retention_rules(ids: dict[str, int]) -> None:  # n
     assert _overdue() == 0  # правил нет
     _rule("logs", "30", "delete")
     assert _overdue() == len("old")  # old.log старше 30 дней, new.log — свежий
+
+
+def test_missing_fernet_key_means_unknown_coverage_not_a_crash(
+    ids: dict[str, int],  # noqa: F811
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _backup("full", settings)
+    from app.backup import service as backup_service
+    from app.core.errors import AppError
+
+    def no_key() -> Any:
+        raise AppError("Не задан FERNET_KEY")
+
+    monkeypatch.setattr(backup_service, "get_crypto", no_key)
+    assert _unbacked(settings) == total(ids)

@@ -11,8 +11,11 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sqlalchemy import delete
+
 from app.audit.listeners import install as install_audit
 from app.backup import service
+from app.backup.models import Backup
 from app.backup.service import scan_datasets
 from app.backup.targets import LocalTarget
 from app.core.clock import SystemClock
@@ -85,6 +88,9 @@ async def main() -> int:
         "ВСЕ СОВПАЛИ" if same else "РАСХОЖДЕНИЕ",
     )
     print(f"   БД {db_name} можно удалить командой DROP DATABASE {db_name};")
+    async with session_scope() as session:  # учебные копии не должны попадать в список рабочих
+        await session.execute(delete(Backup).where(Backup.uid.in_([full.uid, incr.uid])))
+        await session.commit()
     return 0 if same else 1
 
 
