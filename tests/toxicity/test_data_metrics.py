@@ -29,6 +29,8 @@ def test_group_b_shares() -> None:
         "d_dark_share": 0.2,
         "d_nometa_share": 0.1,
         "d_anomaly_share": 0.05,
+        "d_overdue_share": 0.0,
+        "d_unbacked_share": 0.0,
     }
     assert set(v) == {d.code for d in DEFAULT_GROUP_B}
 
@@ -106,3 +108,20 @@ def test_repeat_cache_recommendation() -> None:
         is None
     )
     assert repeat_cache_recommendation("S3", {"c_energy": 1.0}, 2.0, 0.5, 0.5) is None
+
+
+def test_retention_and_backup_shares() -> None:
+    stats = DataStats(
+        dataset_count=10, total_bytes=1000, duplicate_bytes=0, obsolete_version_bytes=0,
+        dark_bytes=0, no_metadata_count=0, anomaly_count=0, overdue_bytes=250, unbacked_bytes=1000,
+    )  # fmt: skip
+    values = compute_group_b(stats)
+    assert values["d_overdue_share"] == 0.25 and values["d_unbacked_share"] == 1.0
+
+
+def test_old_snapshot_without_new_fields_is_readable() -> None:
+    legacy = {
+        k: v for k, v in STATS.to_json().items() if k not in ("overdue_bytes", "unbacked_bytes")
+    }
+    restored = DataStats.from_json(legacy)
+    assert restored.overdue_bytes == 0 and restored.unbacked_bytes == 0

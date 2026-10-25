@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -59,6 +60,29 @@ async def delete_rule(session: AsyncSession, rule_id: int) -> None:
         raise NotFound("Правило не найдено.")
     await session.delete(rule)
     await session.flush()
+
+
+async def overdue_bytes(session: AsyncSession, now: datetime) -> int:
+    """Объём активных датасетов, срок хранения которых по правилу их категории истёк."""
+    rules = {
+        r.category: Rule(r.id, r.category, r.keep_days, r.action) for r in await list_rules(session)
+    }
+    if not rules:
+        return 0
+    rows = (
+        await session.execute(
+            select(
+                Dataset.id,
+                Dataset.category,
+                Dataset.modified_at,
+                Dataset.created_at,
+                Dataset.size_bytes,
+            ).where(Dataset.status == "active", Dataset.category.in_(rules))
+        )
+    ).all()
+    sizes = {r.id: r.size_bytes or 0 for r in rows}
+    candidates = [Candidate(r.id, r.category, r.modified_at, r.created_at) for r in rows]
+    return sum(sizes[m.dataset_id] for m in find_expired(candidates, rules, now))
 
 
 @dataclass(frozen=True, slots=True)

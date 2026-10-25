@@ -12,10 +12,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
+from app.backup import service as backup_service
 from app.catalog.models import Dataset, Job, Source
 from app.core.clock import Clock, SystemClock
 from app.core.config import get_settings
 from app.core.errors import NotFound, ValidationFailed
+from app.lifecycle import service as lifecycle_service
 from app.redundancy.detect import (
     Anomalies,
     DarkItem,
@@ -79,6 +81,8 @@ class Report:
     repeats: RepeatSummary
     repeat_job_ids: frozenset[int]
     redundant_bytes: int  # объединение: копии дубликатов, устаревшие версии, тёмные данные
+    overdue_bytes: int = 0  # просрочены по правилам retention (lifecycle)
+    unbacked_bytes: int = 0  # не покрыты последней копией (backup)
 
     @property
     def duplicate_bytes(self) -> int:
@@ -109,6 +113,8 @@ class Report:
             dark_bytes=self.dark_bytes,
             no_metadata_count=len(self.anomalies.no_metadata),
             anomaly_count=self.anomalies.total,
+            overdue_bytes=self.overdue_bytes,
+            unbacked_bytes=self.unbacked_bytes,
         )
 
 
@@ -208,6 +214,8 @@ async def build_report(
         repeats=repeats,
         repeat_job_ids=repeat_ids,
         redundant_bytes=sum(redundant_ids.values()),
+        overdue_bytes=await lifecycle_service.overdue_bytes(session, now),
+        unbacked_bytes=await backup_service.unbacked_bytes(session),
     )
 
 
