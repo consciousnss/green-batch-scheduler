@@ -123,6 +123,13 @@ def build_recommendations(
     return result
 
 
+def _size(size: float) -> str:
+    for unit, factor in (("ГБ", GB), ("МБ", 1024**2), ("КБ", 1024)):
+        if size >= factor:
+            return f"{size / factor:,.2f} {unit}"
+    return f"{size:,.0f} Б"
+
+
 def data_recommendations(
     duplicate_bytes: int,
     dark_bytes: int,
@@ -147,7 +154,7 @@ def data_recommendations(
             continue
         gb, rub_month, kwh = size / GB, cost_month(size), energy_year(size)
         text = (
-            f"{label}: {-gb:+,.2f} ГБ, {-rub_month:+,.0f} руб/мес, {-kwh:+,.1f} кВт·ч в год; "
+            f"{label}: −{_size(size)}, {-rub_month:+,.2f} руб/мес, {-kwh:+,.3f} кВт·ч в год; "
             f"индекс {index_before:.3f} → {after:.3f}."
         )
         result.append(

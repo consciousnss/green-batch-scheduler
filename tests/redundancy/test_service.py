@@ -176,3 +176,27 @@ async def _link_and_dark(s: Any) -> tuple[set[str], set[str]]:
 def test_synthetic_inputs_never_use_dark_files(manifest: dict[str, Any]) -> None:
     before, after = _link_and_dark()
     assert before == after == set(manifest["dark_files"])
+
+
+@with_session
+async def _no_command_trace(s: Any) -> tuple[frozenset[int] | None, int]:
+    trace = Trace(name="m5-nocmd", sha256="d" * 64, jobs_count=10)
+    s.add(trace)
+    await s.flush()
+    s.add_all(
+        Job(
+            trace_id=trace.id, external_id=i, submit_ts=float(i), runtime_s=10.0, procs=1,
+            requested_time_s=20.0, command_hash=None,
+        )
+        for i in range(10)
+    )  # fmt: skip
+    await s.flush()
+    await service.link_inputs(s, trace.id, seed=1, repeat_share=1.0, clock=CLOCK)
+    report = await service.build_report(s, CLOCK, 365)
+    return await service.trace_repeat_ids(s, trace.id), report.repeats.jobs_without_command
+
+
+def test_jobs_without_command_hash_are_never_repeats(manifest: dict[str, Any]) -> None:
+    repeat_ids, without = _no_command_trace()
+    assert repeat_ids is None  # метрика неизвестна, а не «ноль повторов»
+    assert without == 10
