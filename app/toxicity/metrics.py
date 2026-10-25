@@ -1,11 +1,13 @@
 """Метрики токсичности вычислений (группа A, docs/metrics.md) из результата симуляции."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from app.simulator.result import SimResult
 from app.simulator.tariff import TariffModel
 
 GROUP_A = "A"
+GROUP_B = "B"
 HOUR_S = 3600.0
 
 
@@ -28,14 +30,20 @@ class MetricDef:
     weight_source: str = ""
 
 
-def compute_group_a(result: SimResult, tariff: TariffModel) -> dict[str, float]:
-    """Значения метрик группы A. `c_redundant_energy` появится с модулем redundancy (M5)."""
+def compute_group_a(
+    result: SimResult, tariff: TariffModel, repeat_job_ids: Collection[int] | None = None
+) -> dict[str, float]:
+    """Значения метрик группы A.
+
+    `c_redundant_energy` считается, только если известны повторы (`repeat_job_ids` не None):
+    энергия заданий-повторов / энергия ИТ. Без данных о входах метрика пропускается.
+    """
     total_ws = result.energy_it_ws
     core_hours = sum(j.procs * (j.end - j.start) for j in result.jobs) / HOUR_S
     max_price = max(z.rub_per_kwh for z in tariff.zones)
     peak_names = {z.name for z in tariff.zones if z.rub_per_kwh == max_price}
     peak_ws = sum(ws for name, ws in result.energy_by_zone_ws.items() if name in peak_names)
-    return {
+    values = {
         "c_energy": result.energy_kwh,
         "c_idle_share": result.idle_share,
         "c_util": result.utilisation,
@@ -46,3 +54,7 @@ def compute_group_a(result: SimResult, tariff: TariffModel) -> dict[str, float]:
         "c_deadline_miss": result.deadline_miss_share,
         "c_wait": result.mean_wait_s / HOUR_S,
     }
+    if repeat_job_ids is not None:
+        repeat_ws = sum(j.energy_ws for j in result.jobs if j.job_id in repeat_job_ids)
+        values["c_redundant_energy"] = repeat_ws / total_ws if total_ws else 0.0
+    return values
