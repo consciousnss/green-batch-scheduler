@@ -83,15 +83,19 @@ async def seed_catalog() -> list[str]:
     return created
 
 
+async def seed_all(password: str) -> tuple[list[str], list[str]]:
+    """Один event loop на оба шага: движок БД кэшируется и привязан к своему loop."""
+    return await seed_users(password), await seed_catalog()
+
+
 def main() -> int:
     password = get_settings().seed_password
     if not password:
         print("Задайте SEED_PASSWORD в .env (не короче 8 символов).", file=sys.stderr)
         return 1
     listeners.install()
-    created = asyncio.run(seed_users(password))
-    print("Созданы пользователи: " + (", ".join(created) or "нет (уже существуют)"))
-    catalog = asyncio.run(seed_catalog())
+    users, catalog = asyncio.run(seed_all(password))
+    print("Созданы пользователи: " + (", ".join(users) or "нет (уже существуют)"))
     print("Созданы заготовки: " + (", ".join(catalog) or "нет (уже существуют)"))
     print("Внимание: значения профиля узла и тарифа — заглушки, замените их в разделе «Каталог».")
     return 0
