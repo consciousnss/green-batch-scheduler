@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ experiment.name }}{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow max-w-2xl">
+  <div class="card-body">
+    <h1 class="card-title">{{ experiment.name }}</h1>
+    <p>Стратегии: {{ experiment.strategies|join(', ') }}; seed {{ experiment.seed }}; узлов {{ experiment.node_count }}.</p>
+    {% include "experiments/progress.html" %}
+    <div class="flex gap-2 mt-2">
+      <a class="btn" href="/experiments">К списку</a>
+      {% if experiment.status == 'failed' and can_run %}<a class="btn btn-outline" href="/experiments/new?copy_of={{ experiment.id }}">Изменить и запустить снова</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

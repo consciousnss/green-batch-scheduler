@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Эксперименты{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between mb-4">
+  <h1 class="text-2xl font-semibold">Эксперименты</h1>
+  {% if can_run %}<a class="btn btn-primary" href="/experiments/new">Новый эксперимент</a>{% endif %}
+</div>
+<div class="overflow-x-auto bg-base-100 rounded shadow">
+  <table class="table">
+    <thead><tr><th>№</th><th>Название</th><th>Стратегии</th><th>Узлов</th><th>Seed</th><th>Статус</th><th>Создан</th></tr></thead>
+    <tbody>
+    {% for e in items %}
+      <tr>
+        <td>{{ e.id }}</td>
+        <td><a class="link" href="/experiments/{{ e.id }}">{{ e.name }}</a></td>
+        <td>{{ e.strategies|join(', ') }}</td>
+        <td>{{ e.node_count }}</td>
+        <td>{{ e.seed }}</td>
+        <td>
+          {% if e.status == 'done' %}<span class="badge badge-success">готов</span>
+          {% elif e.status == 'failed' %}<span class="badge badge-error">ошибка</span>
+          {% elif e.status == 'running' %}<span class="badge badge-info">выполняется</span>
+          {% else %}<span class="badge">в очереди</span>{% endif %}
+        </td>
+        <td>{{ e.created_at|fmt_dt }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="text-center py-6">Экспериментов пока нет.{% if can_run %} Создайте первый: выберите трассу, кластер, тариф и стратегии.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
