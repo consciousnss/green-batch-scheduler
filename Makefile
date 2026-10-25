@@ -1,4 +1,4 @@
-.PHONY: up down test lint fmt migrate revision seed data trace import-traces backup-demo
+.PHONY: up down test lint fmt migrate revision seed data trace import-traces backup-demo results
 
 COMPOSE ?= docker compose
 
@@ -53,3 +53,7 @@ import-traces:
 # Сценарий резервного копирования для защиты: full -> изменения -> incremental -> авария -> restore
 backup-demo:
 	uv run python -m app.backup.demo
+
+# Таблицы, графики и раздел docs/results.md по завершённому эксперименту: make results ID=3
+results:
+	uv run python -m app.experiments.results $(ID)
