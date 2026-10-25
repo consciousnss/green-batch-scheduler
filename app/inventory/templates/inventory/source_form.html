@@ -27,6 +27,7 @@
       <label class="form-control">
         <span class="label-text">Каталог (внутри DATASETS_DIR) *</span>
         <input class="input input-bordered" name="fs_path" value="{{ values.get('fs_path', '') }}">
+        <span class="label-text-alt mt-1">Путь относительно корня датасетов (DATASETS_DIR). «.» — весь корень.</span>
       </label>
     </div>
     <div x-show="kind === 's3'" class="flex flex-col gap-3">
