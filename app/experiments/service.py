@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog.models import Job, NodeProfile, Tariff, Trace
 from app.core.clock import Clock, SystemClock
 from app.core.errors import NotFound, ValidationFailed
+from app.costs import service as costs_service
 from app.experiments.models import Experiment, PowerPoint, Run, RunMetric
-from app.experiments.runner import ExperimentOutcome, downsample_power, run_experiment
+from app.experiments.runner import DataContext, ExperimentOutcome, downsample_power, run_experiment
 from app.experiments.schemas import ExperimentIn
+from app.redundancy import service as redundancy_service
 from app.scheduling.params import StrategyParams
 from app.simulator.model import ClusterConfig, JobSpec, NodeProfileSpec, SimConfig
 from app.simulator.tariff import TariffModel, TariffZone
@@ -169,10 +171,14 @@ async def save_outcome(
             status="done",
             started_at=now,
             finished_at=now,
-            toxicity=o.index.toxicity,
-            index=o.index.index,
-            category=o.index.category,
+            toxicity=o.combined.toxicity,
+            index=o.combined.index,
+            category=o.combined.category,
             details={
+                "tox_compute": o.combined.tox_compute,
+                "tox_data": o.combined.tox_data,
+                "w_compute": o.combined.w_compute,
+                "w_data": o.combined.w_data,
                 "tox_by_metric": o.index.tox_by_metric,
                 "weights": o.index.weights,
                 "skipped": list(o.index.skipped),
@@ -205,6 +211,7 @@ async def save_outcome(
                 delta_co2_year=rec.delta_co2_year,
                 delta_deadline_miss=rec.delta_deadline_miss,
                 delta_wait_h=rec.delta_wait_h,
+                delta_gb=rec.delta_gb,
                 index_before=rec.index_before,
                 index_after=rec.index_after,
                 inputs=rec.inputs,
@@ -214,6 +221,24 @@ async def save_outcome(
     experiment.status = "done"
     experiment.message = None
     experiment.finished_at = now
+
+
+async def _data_inputs(
+    session: AsyncSession, experiment: Experiment, clock: Clock
+) -> tuple[DataContext | None, frozenset[int] | None]:
+    """Снимок состояния данных (группа B), удельные показатели хранения и повторы трассы."""
+    report = await redundancy_service.build_report(session, clock)
+    repeat_ids = await redundancy_service.trace_repeat_ids(session, experiment.trace_id)
+    if not report.dataset_count:
+        experiment.data_stats = None
+        return None, repeat_ids
+    stats = report.data_stats()
+    experiment.data_stats = stats.to_json()
+    try:
+        rates = await costs_service.load_rates(session)
+    except ValidationFailed:
+        rates = None
+    return DataContext(stats, rates), repeat_ids
 
 
 async def execute(
@@ -231,6 +256,8 @@ async def execute(
     loop = asyncio.get_running_loop()
     try:
         config, jobs, params = await build_inputs(session, experiment)
+        data, repeat_ids = await _data_inputs(session, experiment, clock)
+        await session.commit()
         await progress("running", 0, 2 * len(experiment.strategies), "Подготовка данных")
 
         def report(done: int, total: int, message: str) -> None:
@@ -244,6 +271,8 @@ async def execute(
             params,
             definitions_from_snapshot(experiment),
             report,
+            data,
+            repeat_ids,
         )
         await save_outcome(session, experiment, outcome, clock)
         await session.commit()

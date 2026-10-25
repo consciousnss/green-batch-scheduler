@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     backup_target: Literal["local", "s3"] = "local"
     backup_dir: Path = Path("data/backups")
     datasets_dir: Path = Path("data/datasets")
+    # Порог «тёмных» данных, суток. TODO: обосновать политикой организации (ADR-0011)
+    dark_data_days: int = 365
 
     s3_endpoint: str = ""
     s3_access_key: str = ""

@@ -28,6 +28,7 @@ VIEW = {
     "node-profiles": {Role.PLANNER, Role.AUDITOR},
     "tariffs": {Role.PLANNER, Role.AUDITOR},
     "metrics": {Role.PLANNER, Role.AUDITOR},
+    "storage-profiles": {Role.PLANNER, Role.AUDITOR},
 }
 
 
@@ -45,6 +46,7 @@ EDIT = {
     "node-profiles": {Role.PLANNER},
     "tariffs": {Role.PLANNER},
     "metrics": {Role.PLANNER},
+    "storage-profiles": {Role.PLANNER},
 }
 
 

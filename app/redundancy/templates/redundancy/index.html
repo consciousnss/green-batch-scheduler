@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Избыточность{% endblock %}
+{% block content %}
+{% macro money(size) %}{% if rates %}{{ '%.1f'|format(rates.monthly_cost_rub(size)) }} руб/мес{% else %}—{% endif %}{% endmacro %}
+<h1 class="text-2xl font-semibold mb-3">Избыточность данных и вычислений</h1>
+<div class="stats stats-vertical lg:stats-horizontal shadow bg-base-100 mb-4">
+  <div class="stat"><div class="stat-title">Датасетов / объём</div><div class="stat-value text-2xl">{{ report.dataset_count }}</div><div class="stat-desc">{{ report.total_bytes|fmt_bytes }}</div></div>
+  <div class="stat"><div class="stat-title">Копии дубликатов</div><div class="stat-value text-2xl">{{ report.duplicate_bytes|fmt_bytes }}</div><div class="stat-desc">{{ report.duplicates|length }} групп · подтверждено {{ report.confirmed_bytes|fmt_bytes }} · {{ money(report.duplicate_bytes) }}</div></div>
+  <div class="stat"><div class="stat-title">Устаревшие версии</div><div class="stat-value text-2xl">{{ report.obsolete_version_bytes|fmt_bytes }}</div><div class="stat-desc">{{ report.versions|length }} групп · {{ money(report.obsolete_version_bytes) }}</div></div>
+  <div class="stat"><div class="stat-title">Тёмные данные</div><div class="stat-value text-2xl">{{ report.dark_bytes|fmt_bytes }}</div><div class="stat-desc">{{ report.dark|length }} файлов (≥ {{ report.dark_days }} сут.) · {{ money(report.dark_bytes) }}</div></div>
+  <div class="stat"><div class="stat-title">Высвобождаемо всего</div><div class="stat-value text-2xl">{{ report.redundant_bytes|fmt_bytes }}</div><div class="stat-desc">без двойного счёта · {{ money(report.redundant_bytes) }}</div></div>
+</div>
+<div role="tablist" class="tabs tabs-bordered mb-3">
+  {% for code, title in tabs %}<a role="tab" class="tab {% if code == tab %}tab-active{% endif %}" href="/redundancy?tab={{ code }}">{{ title }}</a>{% endfor %}
+</div>
+<div class="card bg-base-100 shadow"><div class="card-body overflow-x-auto">
+
+{% if tab == 'duplicates' %}
+  <p class="text-sm opacity-70">Файлы с одинаковым SHA-256. Оставляется самый ранний («хранитель»), остальные — кандидаты на удаление.
+  Подтверждённые группы попадут в заявки на удаление (этап M6); решение привязано к хешу и сохраняется при пересканировании.</p>
+  <table class="table">
+    <thead><tr><th>Хранитель</th><th>Кандидаты на удаление</th><th class="text-right">Высвободится</th><th>Решение</th></tr></thead>
+    <tbody>
+    {% for g in report.duplicates %}
+      <tr>
+        <td>{{ g.keeper.path }}</td>
+        <td>{% for c in g.copies %}<div>{{ c.path }}</div>{% endfor %}</td>
+        <td class="text-right">{{ g.reclaimable_bytes|fmt_bytes }}<div class="text-xs opacity-70">{{ money(g.reclaimable_bytes) }}</div></td>
+        <td>
+          {% set d = report.decisions.get(g.sha256) %}
+          {% if d == 'confirmed' %}<span class="badge badge-success">подтверждено</span>{% elif d == 'rejected' %}<span class="badge">отклонено</span>{% else %}<span class="badge badge-warning">не рассмотрено</span>{% endif %}
+          {% if can_decide %}
+          <form method="post" action="/redundancy/duplicates/{{ g.sha256 }}/decide" class="flex gap-1 mt-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-xs btn-success" name="status" value="confirmed">Подтвердить</button>
+            <button class="btn btn-xs" name="status" value="rejected">Отклонить</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="4" class="text-center py-6">Дубликатов не найдено.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+{% elif tab == 'versions' %}
+  <p class="text-sm opacity-70">Файлы одного каталога и расширения с похожим именем (суффиксы _v2, _final, _copy…) и разным содержимым.
+  Эвристика: это кандидаты, а не доказанные версии.</p>
+  <table class="table">
+    <thead><tr><th>Актуальная</th><th>Устаревшие</th><th class="text-right">Объём устаревших</th></tr></thead>
+    <tbody>
+    {% for g in report.versions %}
+      <tr><td>{{ g.latest.path }}</td><td>{% for o in g.outdated %}<div>{{ o.path }}</div>{% endfor %}</td><td class="text-right">{{ g.obsolete_bytes|fmt_bytes }}<div class="text-xs opacity-70">{{ money(g.obsolete_bytes) }}</div></td></tr>
+    {% else %}<tr><td colspan="3" class="text-center py-6">Версий не найдено.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+{% elif tab == 'dark' %}
+  <p class="text-sm opacity-70">Не менялись и не читались не менее {{ report.dark_days }} суток и не используются заданиями. Порог — параметр DARK_DATA_DAYS.</p>
+  <table class="table">
+    <thead><tr><th>Файл</th><th class="text-right">Возраст, сут.</th><th class="text-right">Объём</th></tr></thead>
+    <tbody>
+    {% for d in report.dark %}
+      <tr><td>{{ d.record.path }}</td><td class="text-right">{{ d.age_days }}</td><td class="text-right">{{ d.record.size_bytes|fmt_bytes }}<div class="text-xs opacity-70">{{ money(d.record.size_bytes) }}</div></td></tr>
+    {% else %}<tr><td colspan="3" class="text-center py-6">Тёмных данных не найдено.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+{% elif tab == 'repeats' %}
+  {% set r = report.repeats %}
+  <p class="text-sm opacity-70">Повтор — задание с той же командой и тем же набором входных данных (по содержимому), что уже выполнялось раньше.
+  Во входных данных импортированных трасс нет информации о датасетах, поэтому входы назначаются синтетически (допущение, ADR-0011).</p>
+  {% if r.jobs_without_command %}
+  <div class="alert alert-warning mb-3">У {{ r.jobs_without_command }} заданий нет идентификатора команды (в трассе не указан исполняемый файл, поле 14 SWF): повторы среди них определить нельзя, в метрику они не входят.</div>
+  {% endif %}
+  {% if r.jobs_with_inputs %}
+  <div class="stats shadow mb-3">
+    <div class="stat"><div class="stat-title">Заданий с известными входами</div><div class="stat-value text-2xl">{{ r.jobs_with_inputs }}</div></div>
+    <div class="stat"><div class="stat-title">Повторов</div><div class="stat-value text-2xl">{{ r.repeat_jobs }}</div><div class="stat-desc">{{ '%.1f'|format(r.repeat_share * 100) }} % заданий</div></div>
+    <div class="stat"><div class="stat-title">Ядро·часов впустую</div><div class="stat-value text-2xl">{{ '%.0f'|format(r.repeat_core_hours) }}</div><div class="stat-desc">из {{ '%.0f'|format(r.total_core_hours) }}</div></div>
+  </div>
+  <table class="table table-sm"><thead><tr><th>Хеш команды</th><th class="text-right">Повторов</th></tr></thead>
+  <tbody>{% for h, n in r.top_commands %}<tr><td class="font-mono text-xs">{{ h[:16] }}…</td><td class="text-right">{{ n }}</td></tr>{% endfor %}</tbody></table>
+  <p class="text-sm mt-2">Энергию повторов показывает эксперимент (метрика «доля энергии на повторные вычисления») и рекомендация «кэшировать результаты».</p>
+  {% else %}
+  <div class="alert">Входные данные заданий не назначены.</div>
+  {% endif %}
+  {% if can_decide %}
+  <form method="post" action="/redundancy/link-inputs" class="flex flex-wrap items-end gap-3 mt-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="form-control"><span class="label-text">Трасса</span>
+      <select class="select select-bordered select-sm" name="trace_id" required>{% for t in traces %}<option value="{{ t.id }}">{{ t.name }} ({{ t.jobs_count }})</option>{% endfor %}</select></label>
+    <label class="form-control"><span class="label-text">Seed</span><input class="input input-bordered input-sm w-24" type="number" name="seed" value="42"></label>
+    <label class="form-control"><span class="label-text">Доля заданий с обычными входами команды</span><input class="input input-bordered input-sm w-24" type="number" step="0.05" min="0" max="1" name="repeat_share" value="0.2"></label>
+    <button class="btn btn-sm btn-primary" type="submit" {% if not traces %}disabled{% endif %}>Назначить входы (синтетика)</button>
+  </form>
+  {% endif %}
+
+{% else %}
+  {% set a = report.anomalies %}
+  <ul class="space-y-3">
+    <li><strong>Нулевой размер ({{ a.zero_size|length }}):</strong> {% for x in a.zero_size %}<div>{{ x.path }}</div>{% else %}нет{% endfor %}</li>
+    <li><strong>Дата изменения в будущем ({{ a.future_mtime|length }}):</strong> {% for x in a.future_mtime %}<div>{{ x.path }}</div>{% else %}нет{% endfor %}</li>
+    <li><strong>Нет владельца и категории ({{ a.no_metadata|length }}):</strong> {% for x in a.no_metadata %}<div>{{ x.path }}</div>{% else %}нет{% endfor %}</li>
+  </ul>
+  <p class="text-sm opacity-70 mt-2">Сжимаемость по выборке крупнейших файлов (zlib): {% if compress is not none %}{{ '%.0f'|format(compress * 100) }} % исходного объёма{% else %}нет данных{% endif %}. В индекс не входит.</p>
+{% endif %}
+</div></div>
+{% endblock %}

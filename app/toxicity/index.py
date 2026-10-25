@@ -51,5 +51,35 @@ def calculate(
     if total <= 0:
         raise ValueError("Нет ни одной метрики с положительным весом.")
     weights = {code: w / total for code, w in raw_weights.items()}
-    toxicity = sum(weights[code] * tox[code] for code in tox)
+    toxicity = min(1.0, max(0.0, sum(weights[code] * tox[code] for code in tox)))
     return IndexResult(tox, weights, toxicity, 1.0 - toxicity, category(toxicity), tuple(skipped))
+
+
+@dataclass(frozen=True, slots=True)
+class CombinedIndex:
+    """Токсичность системы: W_выч · tox_выч + W_данных · tox_данных (docs/metrics.md)."""
+
+    tox_compute: float
+    tox_data: float | None
+    w_compute: float
+    w_data: float
+    toxicity: float
+    index: float
+    category: str
+
+
+def combine(
+    compute: IndexResult, data: IndexResult | None, w_compute: float, w_data: float
+) -> CombinedIndex:
+    """Без группы B (данных нет) индекс совпадает с токсичностью вычислений."""
+    if data is None:
+        w_c, w_d, tox_d = 1.0, 0.0, None
+    else:
+        total = w_compute + w_data
+        if total <= 0 or w_compute < 0 or w_data < 0:
+            raise ValueError("Веса составляющих индекса должны быть неотрицательны, сумма > 0.")
+        w_c, w_d, tox_d = w_compute / total, w_data / total, data.toxicity
+    toxicity = min(1.0, max(0.0, w_c * compute.toxicity + w_d * (tox_d or 0.0)))
+    return CombinedIndex(
+        compute.toxicity, tox_d, w_c, w_d, toxicity, 1.0 - toxicity, category(toxicity)
+    )

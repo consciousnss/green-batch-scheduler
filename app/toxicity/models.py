@@ -47,6 +47,7 @@ class Recommendation(Base):
     delta_co2_year: Mapped[float] = mapped_column(Float)
     delta_deadline_miss: Mapped[float] = mapped_column(Float)
     delta_wait_h: Mapped[float] = mapped_column(Float)
+    delta_gb: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
     index_before: Mapped[float] = mapped_column(Float)
     index_after: Mapped[float] = mapped_column(Float)
     inputs: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)

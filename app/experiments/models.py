@@ -35,6 +35,8 @@ class Experiment(Audited, Base):
     params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     #: определения метрик, по которым считался индекс (воспроизводимость при смене весов)
     metric_snapshot: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    #: снимок состояния данных (метрики группы B) на момент запуска
+    data_stats: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(
         String(16), default="pending"
     )  # pending|running|done|failed

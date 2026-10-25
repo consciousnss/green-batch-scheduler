@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Стоимость хранения{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-1">Стоимость и энергия хранения</h1>
+<p class="text-sm opacity-70 mb-4">Профиль «{{ profile.name }}»: {{ profile.rub_per_gb_month }} руб/ГБ·мес, {{ profile.w_per_tb }} Вт/ТБ, PUE {{ profile.pue }}.
+  Источник значений: {{ profile.source }} <a class="link" href="/catalog/storage-profiles">Изменить</a></p>
+<div class="stats stats-vertical lg:stats-horizontal shadow bg-base-100 mb-4">
+  <div class="stat"><div class="stat-title">Объём</div><div class="stat-value text-2xl">{{ costs.total_bytes|fmt_bytes }}</div><div class="stat-desc">{{ report.dataset_count }} датасетов</div></div>
+  <div class="stat"><div class="stat-title">Стоимость хранения</div><div class="stat-value text-2xl">{{ '%.0f'|format(costs.monthly_cost_rub) }} руб/мес</div><div class="stat-desc">{{ '%.1f'|format(costs.annual_energy_kwh) }} кВт·ч в год</div></div>
+  <div class="stat"><div class="stat-title">Избыточные и неактуальные</div><div class="stat-value text-2xl">{{ '%.1f'|format(costs.redundant_share * 100) }} %</div><div class="stat-desc">{{ costs.redundant_bytes|fmt_bytes }} · {{ '%.0f'|format(costs.redundant_monthly_rub) }} руб/мес · {{ '%.1f'|format(costs.redundant_annual_kwh) }} кВт·ч/год</div></div>
+  <div class="stat"><div class="stat-title">«Тёмные» данные</div><div class="stat-value text-2xl">{{ '%.1f'|format(costs.dark_share * 100) }} %</div><div class="stat-desc">{{ costs.dark_bytes|fmt_bytes }}, порог {{ report.dark_days }} сут.</div></div>
+</div>
+<p class="text-sm opacity-70 mb-4">«Избыточные и неактуальные» = копии дубликатов + устаревшие версии + тёмные данные (без двойного счёта).
+  <a class="link" href="/redundancy">Перечень кандидатов</a></p>
+<div class="grid lg:grid-cols-2 gap-4">
+{% for title, rows in (('По категориям', by_category), ('По владельцам', by_owner)) %}
+<div class="card bg-base-100 shadow"><div class="card-body">
+  <h2 class="card-title">{{ title }}</h2>
+  <table class="table table-sm"><thead><tr><th>Группа</th><th class="text-right">Датасетов</th><th class="text-right">Объём</th><th class="text-right">руб/мес</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td>{{ r.key }}</td><td class="text-right">{{ r.count }}</td><td class="text-right">{{ r.size_bytes|fmt_bytes }}</td><td class="text-right">{{ '%.1f'|format(r.monthly_rub) }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-center">Нет данных. Просканируйте источник.</td></tr>{% endfor %}</tbody></table>
+</div></div>
+{% endfor %}
+</div>
+{% endblock %}
