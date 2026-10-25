@@ -202,8 +202,10 @@ async def load_data(experiment_id: int) -> ResultsData:
         trace = await session.get(Trace, experiment.trace_id)
         profile = await session.get(NodeProfile, experiment.node_profile_id)
         tariff = await session.get(Tariff, experiment.tariff_id)
+        limit = experiment.jobs_limit
+        scope = f"первые {limit} заданий" if limit else "все задания"
         params = {
-            "трасса": f"{trace.name if trace else '?'} ({experiment.jobs_limit or 'все'} заданий)",
+            "трасса": f"{trace.name if trace else '?'} ({scope})",
             "профиль узла": (
                 f"{profile.name} ({profile.cores} ядер)" if profile else "профиль удалён"
             ),
