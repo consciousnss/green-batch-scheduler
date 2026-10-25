@@ -123,7 +123,7 @@ async def _make_trace_and_link(s: Any, share: float) -> tuple[int, service.Repor
         for i in range(40)
     )  # fmt: skip
     await s.flush()
-    linked = await service.link_inputs(s, trace.id, seed=3, repeat_share=share)
+    linked = await service.link_inputs(s, trace.id, seed=3, repeat_share=share, clock=CLOCK)
     return linked, await service.build_report(s, CLOCK, dark_days=365)
 
 
@@ -152,3 +152,27 @@ def test_compress_ratio_helper() -> None:
     import os
 
     assert service.compress_ratio([os.urandom(10_000)]) > 0.95  # type: ignore[operator]
+
+
+@with_session
+async def _link_and_dark(s: Any) -> tuple[set[str], set[str]]:
+    trace = Trace(name="m5-trace2", sha256="e" * 64, jobs_count=60)
+    s.add(trace)
+    await s.flush()
+    s.add_all(
+        Job(
+            trace_id=trace.id, external_id=i, submit_ts=float(i), runtime_s=10.0, procs=1,
+            requested_time_s=20.0, command_hash=f"c{i % 5}",
+        )
+        for i in range(60)
+    )  # fmt: skip
+    await s.flush()
+    before = {d.record.path for d in (await service.build_report(s, CLOCK, 365)).dark}
+    await service.link_inputs(s, trace.id, seed=1, repeat_share=0.5, clock=CLOCK)
+    after = {d.record.path for d in (await service.build_report(s, CLOCK, 365)).dark}
+    return before, after
+
+
+def test_synthetic_inputs_never_use_dark_files(manifest: dict[str, Any]) -> None:
+    before, after = _link_and_dark()
+    assert before == after == set(manifest["dark_files"])
