@@ -135,7 +135,12 @@ def data_recommendations(
     """«Удалить дубликаты» и «архивировать тёмные данные»: −ГБ, −руб/мес, −кВт·ч/год."""
     result = []
     for kind, label, size, after in (
-        ("dedup", "Удалить подтверждённые дубликаты", duplicate_bytes, index_after_dedup),
+        (
+            "dedup",
+            "Удалить дубликаты (после подтверждения planner)",
+            duplicate_bytes,
+            index_after_dedup,
+        ),
         ("archive_dark", "Архивировать тёмные данные", dark_bytes, index_after_archive),
     ):
         if size <= 0:

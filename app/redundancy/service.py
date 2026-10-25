@@ -150,6 +150,24 @@ async def _repeat_summary(
     return summary, frozenset(repeats)
 
 
+async def trace_repeat_ids(session: AsyncSession, trace_id: int) -> frozenset[int] | None:
+    """Задания-повторы трассы; None — у заданий трассы нет известных входов (метрика неизвестна)."""
+    rows = (
+        await session.execute(
+            select(Job.id, Job.submit_ts, Job.command_hash, Job.input_dataset_ids).where(
+                Job.trace_id == trace_id, func.cardinality(Job.input_dataset_ids) > 0
+            )
+        )
+    ).all()
+    if not rows:
+        return None
+    hash_of: dict[int, str | None] = {
+        d.id: d.sha256 for d in await session.scalars(select(Dataset))
+    }
+    jobs = [JobRec(r.id, r.submit_ts, r.command_hash, tuple(r.input_dataset_ids)) for r in rows]
+    return frozenset(find_repeats(jobs, hash_of))
+
+
 async def build_report(
     session: AsyncSession, clock: Clock | None = None, dark_days: int | None = None
 ) -> Report:
@@ -207,15 +225,23 @@ async def decide_duplicates(
     return decision
 
 
-async def link_inputs(session: AsyncSession, trace_id: int, seed: int, repeat_share: float) -> int:
-    """Синтетическая привязка входных датасетов к заданиям трассы (допущение, ADR-0011)."""
+async def link_inputs(
+    session: AsyncSession,
+    trace_id: int,
+    seed: int,
+    repeat_share: float,
+    clock: Clock | None = None,
+) -> int:
+    """Синтетическая привязка входных датасетов к заданиям трассы (допущение, ADR-0011).
+
+    «Тёмные» датасеты в пул входов не попадают: по определению их никто не читает.
+    """
     if not 0 <= repeat_share <= 1:
         raise ValidationFailed("Доля заданий с обычными входами должна быть от 0 до 1.")
-    pool = list(
-        await session.scalars(
-            select(Dataset.id).where(Dataset.status == "active", Dataset.size_bytes > 0)
-        )
-    )
+    now = (clock or SystemClock()).now()
+    records = await load_records(session)
+    dark_ids = {d.record.id for d in find_dark(records, now, get_settings().dark_data_days)}
+    pool = [r.id for r in records if r.active and r.size_bytes > 0 and r.id not in dark_ids]
     if not pool:
         raise ValidationFailed(
             "В каталоге нет датасетов: сначала выполните сканирование источника."

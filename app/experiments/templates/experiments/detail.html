@@ -26,7 +26,9 @@
       <tr class="font-semibold"><td>Индекс экологичности (выше — лучше)</td>
         {% for r in runs %}<td class="text-right {% if r.strategy == best_index %}text-success{% endif %}">{{ '%.3f'|format(r.index) }}</td>{% endfor %}</tr>
       <tr><td>Оценка по шкале токсичности</td>{% for r in runs %}<td class="text-right">{{ r.category }}</td>{% endfor %}</tr>
-      <tr><td>Токсичность вычислений (0 — нет, 1 — критическая)</td>{% for r in runs %}<td class="text-right">{{ '%.3f'|format(r.toxicity) }}</td>{% endfor %}</tr>
+      <tr><td>Токсичность системы (0 — нет, 1 — критическая)</td>{% for r in runs %}<td class="text-right">{{ '%.3f'|format(r.toxicity) }}</td>{% endfor %}</tr>
+      <tr><td class="pl-6">вычисления (вес {{ '%.2f'|format(runs[0].details.w_compute) }})</td>{% for r in runs %}<td class="text-right">{{ '%.3f'|format(r.details.tox_compute) }}</td>{% endfor %}</tr>
+      <tr><td class="pl-6">данные (вес {{ '%.2f'|format(runs[0].details.w_data) }})</td>{% for r in runs %}<td class="text-right">{% if r.details.tox_data is none %}—{% else %}{{ '%.3f'|format(r.details.tox_data) }}{% endif %}</td>{% endfor %}</tr>
       {% for row in rows %}
       <tr><td>{{ row.def.title }}{% if row.def.unit %}, <span class="opacity-70">{{ row.def.unit }}</span>{% endif %}
           <span class="opacity-50 text-xs">{{ '↓' if row.lower else '↑' }}</span></td>
