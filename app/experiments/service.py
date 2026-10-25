@@ -266,3 +266,65 @@ async def count_jobs(session: AsyncSession, trace_id: int) -> int:
         await session.scalar(select(func.count()).select_from(Job).where(Job.trace_id == trace_id))
         or 0
     )
+
+
+def _lower_is_better(definition: MetricDef) -> bool:
+    return definition.x_good < definition.x_bad
+
+
+async def load_comparison(session: AsyncSession, experiment: Experiment) -> dict[str, Any]:
+    """Данные страницы сравнения: таблица метрик, индекс, рекомендации, наборы для графиков."""
+    runs = (
+        await session.scalars(
+            select(Run).where(Run.experiment_id == experiment.id).order_by(Run.id)
+        )
+    ).all()
+    codes = [r.strategy for r in runs]
+    values: dict[str, dict[str, float]] = {c: {} for c in codes}
+    power: dict[str, list[list[float]]] = {}
+    for run in runs:
+        for m in await session.scalars(select(RunMetric).where(RunMetric.run_id == run.id)):
+            values[run.strategy][m.metric] = m.value
+        points = await session.scalars(
+            select(PowerPoint).where(PowerPoint.run_id == run.id).order_by(PowerPoint.ts)
+        )
+        power[run.strategy] = [[round(p.ts / 3600, 4), round(p.power_w / 1000, 4)] for p in points]
+    rows = []
+    for d in definitions_from_snapshot(experiment):
+        row_values = {c: values[c].get(d.code) for c in codes}
+        present = {c: v for c, v in row_values.items() if v is not None}
+        lower = _lower_is_better(d)
+        best = (min if lower else max)(present, key=lambda c: present[c]) if present else None
+        rows.append({"def": d, "by_strategy": row_values, "best": best, "lower": lower})
+    recs = (
+        await session.scalars(
+            select(Recommendation)
+            .where(Recommendation.experiment_id == experiment.id)
+            .order_by(Recommendation.id)
+        )
+    ).all()
+    states = {}
+    zones = {}
+    for run in runs:
+        details = run.details
+        states[run.strategy] = {
+            k: v / 3_600_000 * experiment.pue for k, v in details["energy_by_state_ws"].items()
+        }
+        zones[run.strategy] = {
+            k: v / 3_600_000 * experiment.pue for k, v in details["energy_by_zone_ws"].items()
+        }
+    best_index = max(runs, key=lambda r: r.index or 0).strategy if runs else None
+    return {
+        "runs": runs,
+        "codes": codes,
+        "rows": rows,
+        "recommendations": recs,
+        "best_index": best_index,
+        "chart": {
+            "codes": codes,
+            "power": power,
+            "states": states,
+            "zones": zones,
+            "index": {r.strategy: round(r.index or 0, 4) for r in runs},
+        },
+    }
