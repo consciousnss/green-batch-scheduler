@@ -64,7 +64,7 @@ def test_no_weighted_metrics_is_an_error() -> None:
 
 
 def test_default_definitions_are_marked_as_placeholders() -> None:
-    assert len({d.code for d in DEFAULT_GROUP_A}) == len(DEFAULT_GROUP_A) == 9
+    assert len({d.code for d in DEFAULT_GROUP_A}) == len(DEFAULT_GROUP_A) == 10
     assert all("ЗАГЛУШКА" in d.weight_source and d.x_good != d.x_bad for d in DEFAULT_GROUP_A)
 
 

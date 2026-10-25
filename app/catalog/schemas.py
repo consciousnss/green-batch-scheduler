@@ -134,3 +134,11 @@ class MetricDefIn(_Form):
         if self.x_good == self.x_bad:
             raise ValueError("Опорные значения «хорошо» и «плохо» должны различаться.")
         return self
+
+
+class StorageProfileIn(_Form):
+    name: str = Field(min_length=1, max_length=128)
+    rub_per_gb_month: float = Field(ge=0)
+    w_per_tb: float = Field(ge=0)
+    pue: float = Field(ge=1.0, le=3.0)
+    source: str = Field(min_length=1)

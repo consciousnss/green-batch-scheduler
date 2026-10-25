@@ -10,7 +10,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 import app.audit.models  # noqa: F401
 import app.auth.models  # noqa: F401
 import app.catalog.models  # noqa: F401
+import app.costs.models  # noqa: F401
 import app.experiments.models  # noqa: F401
+import app.redundancy.models  # noqa: F401
 import app.toxicity.models  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base
