@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Главная{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>{% endblock %}
+{% macro tile(title, value, desc='') %}
+<div class="stat"><div class="stat-title">{{ title }}</div><div class="stat-value text-2xl">{{ value }}</div>{% if desc %}<div class="stat-desc">{{ desc }}</div>{% endif %}</div>
+{% endmacro %}
+{% block content %}
+{% set owner_view = summary.scope == 'owner' %}
+<div class="flex items-center justify-between mb-4">
+  <h1 class="text-2xl font-semibold">{% if owner_view %}Мои данные и задания{% else %}Сводка по кластеру{% endif %}</h1>
+  {% if can_snapshot %}
+  <form method="post" action="/dashboard/snapshot">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-sm" type="submit">Снять снимок показателей</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="stats stats-vertical lg:stats-horizontal shadow bg-base-100 mb-4 w-full">
+  {{ tile('Датасеты', summary.datasets, 'активные') }}
+  {{ tile('Объём', summary.total_bytes|fmt_bytes) }}
+  {{ tile('Задания', summary.jobs) }}
+  {% if not owner_view %}
+  {{ tile('Источники / трассы', summary.sources ~ ' / ' ~ summary.traces) }}
+  {{ tile('Эксперименты', summary.experiments) }}
+  {{ tile('Пользователи', summary.users_by_role.values()|sum, summary.users_by_role.items()|map('join', ': ')|join(', ')) }}
+  {% endif %}
+</div>
+
+{% if not owner_view %}
+<div class="grid lg:grid-cols-2 gap-4 mb-4">
+  <div class="card bg-base-100 shadow"><div class="card-body">
+    <h2 class="card-title">Индекс экологичности данных</h2>
+    {% if summary.data_index %}
+    <div class="text-4xl font-bold">{{ '%.3f'|format(summary.data_index.index) }}</div>
+    <p>Категория: <b>{{ summary.data_index.category }}</b> (токсичность {{ '%.3f'|format(summary.data_index.toxicity) }}).
+      Избыточных и неактуальных данных: {{ summary.data_index.redundant_bytes|fmt_bytes }}
+      ({{ '%.1f'|format(summary.data_index.redundant_share * 100) }} %). <a class="link" href="/redundancy">Подробнее</a></p>
+    {% else %}
+    <p class="opacity-70">Нет данных для расчёта: просканируйте источник на странице «Источники данных».</p>
+    {% endif %}
+  </div></div>
+  <div class="card bg-base-100 shadow"><div class="card-body">
+    <h2 class="card-title">Индекс стратегий (последний эксперимент)</h2>
+    {% if summary.experiment %}
+    <p class="text-sm opacity-70"><a class="link" href="/experiments/{{ summary.experiment.id }}">{{ summary.experiment.name }}</a></p>
+    <table class="table table-sm"><thead><tr><th>Стратегия</th><th class="text-right">Индекс</th><th>Категория</th></tr></thead><tbody>
+    {% for r in summary.experiment.runs %}
+    <tr{% if r.strategy == summary.experiment.best %} class="font-semibold"{% endif %}><td>{{ r.strategy }}{% if r.strategy == summary.experiment.best %} ★{% endif %}</td><td class="text-right">{{ '%.3f'|format(r.index) }}</td><td>{{ r.category }}</td></tr>
+    {% endfor %}</tbody></table>
+    {% else %}
+    <p class="opacity-70">Завершённых экспериментов пока нет.</p>
+    {% if can_snapshot %}<a class="btn btn-sm btn-primary w-fit" href="/experiments/new">Создать эксперимент</a>{% endif %}
+    {% endif %}
+  </div></div>
+</div>
+{% endif %}
+
+{% if summary.datasets %}
+<div class="grid lg:grid-cols-2 gap-4 mb-4">
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Объём по категориям</h2><div id="ch-category" style="height:280px"></div></div></div>
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Объём по типам</h2><div id="ch-type" style="height:280px"></div></div></div>
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Размеры файлов</h2><div id="ch-size" style="height:280px"></div></div></div>
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Возраст данных (по дате изменения)</h2><div id="ch-age" style="height:280px"></div></div></div>
+  {% if not owner_view and summary.top_owners %}
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Владельцы по объёму</h2><div id="ch-owner" style="height:280px"></div></div></div>
+  {% endif %}
+</div>
+{% else %}
+<div class="alert mb-4">Датасетов пока нет. {% if owner_view %}Администратор должен назначить вам данные.{% else %}Добавьте источник и запустите сканирование.{% endif %}</div>
+{% endif %}
+
+{% if summary.jobs %}
+<div class="grid lg:grid-cols-2 gap-4 mb-4">
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Длительность заданий</h2><div id="ch-runtime" style="height:280px"></div></div></div>
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Число процессоров в заданиях</h2><div id="ch-procs" style="height:280px"></div></div></div>
+</div>
+{% endif %}
+
+{% if not owner_view %}
+<h2 class="text-xl font-semibold mb-2">Динамика</h2>
+{% if trends %}
+<div class="grid lg:grid-cols-2 gap-4 mb-4">
+  {% for t in trends %}
+  <div class="card bg-base-100 shadow"><div class="card-body"><h3 class="card-title">{{ t.title }}</h3><div id="ch-trend-{{ loop.index0 }}" style="height:280px"></div></div></div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="alert mb-4">Снимков показателей пока нет: они записываются раз в сутки или по кнопке «Снять снимок показателей».</div>
+{% endif %}
+{% endif %}
+
+<script>
+  const summary = {{ summary|tojson }};
+  const trends = {{ trends|tojson }};
+  if (typeof echarts === "undefined") {
+    document.querySelectorAll("[id^=ch-]").forEach((el) => { el.textContent = "Не удалось загрузить библиотеку графиков (нет доступа к CDN)."; });
+  } else {
+    const make = (id, option) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const c = echarts.init(el); c.setOption(option);
+      window.addEventListener("resize", () => c.resize());
+    };
+    const fmtBytes = (v) => { const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"]; let i = 0; while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; } return v.toFixed(i ? 1 : 0) + " " + u[i]; };
+    const pie = (rows) => ({ tooltip: { trigger: "item", valueFormatter: fmtBytes }, series: [{ type: "pie", radius: ["35%", "70%"], data: rows.map((r) => ({ name: r.key, value: r.bytes })) }] });
+    const bars = (h) => ({ tooltip: {}, grid: { left: 40, right: 10, bottom: 60 }, xAxis: { type: "category", data: h.labels, axisLabel: { rotate: 30 } }, yAxis: { type: "value", minInterval: 1 }, series: [{ type: "bar", data: h.counts }] });
+    make("ch-category", pie(summary.by_category));
+    make("ch-type", pie(summary.by_type));
+    make("ch-owner", pie(summary.top_owners || []));
+    make("ch-size", bars(summary.size_hist));
+    make("ch-age", bars(summary.age_hist));
+    make("ch-runtime", bars(summary.runtime_hist));
+    make("ch-procs", bars(summary.procs_hist));
+    trends.forEach((t, i) => make("ch-trend-" + i, {
+      tooltip: { trigger: "axis" }, legend: { bottom: 0 }, grid: { left: 50, right: 10, bottom: 50 },
+      xAxis: { type: "time" }, yAxis: { type: "value" },
+      series: t.series.map((s) => ({ name: s.name, type: "line", showSymbol: true, data: s.points })),
+    }));
+  }
+</script>
+{% endblock %}
