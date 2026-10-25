@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.auth.models import Role
 from app.catalog import models, schemas
 from app.core.db import Base
+from app.costs.models import StorageProfile
 from app.toxicity.models import MetricDefRow
 
 STAFF = frozenset({Role.PLANNER})
@@ -322,8 +323,40 @@ METRICS = EntitySpec(
     search=("code", "title"),
 )
 
+STORAGE_PROFILES = EntitySpec(
+    key="storage-profiles",
+    title="Параметры хранения",
+    title_one="профиль хранения",
+    model=StorageProfile,
+    columns=(
+        Column("name", "Название"),
+        Column("rub_per_gb_month", "руб/ГБ·мес", "number"),
+        Column("w_per_tb", "Вт/ТБ", "number"),
+        Column("pue", "PUE", "number"),
+        Column("source", "Источник значений", sortable=False),
+    ),
+    default_sort="id",
+    view_roles=_PLANNING_READERS,
+    schema=schemas.StorageProfileIn,
+    fields=(
+        FormField("name", "Название", required=True),
+        FormField("rub_per_gb_month", "Стоимость хранения, руб/ГБ·мес", "number", required=True),
+        FormField("w_per_tb", "Мощность хранения, Вт/ТБ", "number", required=True),
+        FormField("pue", "PUE", "number", required=True),
+        FormField(
+            "source",
+            "Источник значений",
+            "textarea",
+            required=True,
+            help="Прайс провайдера, паспорт СХД и т.п. Используется первый профиль в списке.",
+        ),
+    ),
+    search=("name", "source"),
+)
+
 SPECS: dict[str, EntitySpec] = {
-    s.key: s for s in (DATASETS, JOBS, SOURCES, TRACES, NODE_PROFILES, TARIFFS, METRICS)
+    s.key: s
+    for s in (DATASETS, JOBS, SOURCES, TRACES, NODE_PROFILES, TARIFFS, METRICS, STORAGE_PROFILES)
 }
 
 __all__ = ["SPECS", "Column", "EntitySpec", "Filter", "FormField"]
