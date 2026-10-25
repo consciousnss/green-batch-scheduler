@@ -23,7 +23,7 @@ def test_seed_catalog_placeholders_are_marked_and_idempotent() -> None:
     from app.catalog.models import NodeProfile, Tariff
     from app.catalog.schemas import validate_zones
 
-    assert len(run(seed.seed_catalog())) == 2
+    assert len(run(seed.seed_catalog())) == 3
     assert run(seed.seed_catalog()) == []
 
     @with_session
