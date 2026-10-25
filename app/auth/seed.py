@@ -15,6 +15,7 @@ from app.auth.models import Role, User
 from app.catalog.models import NodeProfile, Tariff
 from app.core.config import get_settings
 from app.core.db import session_scope
+from app.toxicity.service import seed_default_metrics
 
 SEED_USERS: tuple[tuple[str, Role], ...] = (
     ("owner", Role.OWNER),
@@ -79,6 +80,8 @@ async def seed_catalog() -> list[str]:
                 )
             )
             created.append("тариф demo-tariff")
+        if await seed_default_metrics(session):
+            created.append("метрики группы A (заглушки весов)")
         await session.commit()
     return created
 
