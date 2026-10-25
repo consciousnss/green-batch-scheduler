@@ -4,6 +4,7 @@ import asyncio
 import os
 import shutil
 import tempfile
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -36,6 +37,11 @@ OBJECT_KEY = "{uid}/objects/{path}.enc"
 S3_BUCKET = "backups"
 
 Progress = Callable[[str], None]
+
+
+def pending_uid() -> str:
+    """Временный uid записи, пока имя копии ещё не выбрано."""
+    return f"pending-{uuid.uuid4().hex[:12]}"
 
 
 def build_target(settings: Settings | None = None) -> BackupTarget:
@@ -237,7 +243,7 @@ async def run_backup(
         return backup
     except Exception as exc:
         await session.rollback()
-        if backup is not None and backup.uid:
+        if backup is not None:
             await asyncio.to_thread(_drop_objects, target, uid)
             backup.status = "failed"
             backup.message = (
