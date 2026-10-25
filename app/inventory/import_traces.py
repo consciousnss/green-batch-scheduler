@@ -20,7 +20,7 @@ PATTERNS = ("*.swf", "*.swf.gz")
 def list_traces(directory: Path) -> list[Path]:
     """Файлы SWF; распакованный `x.swf` пропускается, если рядом есть архив `x.swf.gz`.
 
-    Содержимое одно, а SHA-256 файлов различается, поэтому без этого трасса импортировалась бы дважды.
+    Содержимое одно, а SHA-256 файлов разный: без этого трасса импортировалась бы дважды.
     """
     found = {p for pattern in PATTERNS for p in directory.glob(pattern)}
     return sorted(
