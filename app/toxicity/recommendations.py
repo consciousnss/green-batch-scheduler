@@ -1,9 +1,16 @@
 """Рекомендации «перейти на стратегию X» с прогнозом эффекта (docs/metrics.md)."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from typing import Protocol
 
-from app.toxicity.index import IndexResult
+GB = 1024**3
+
+
+class HasIndex(Protocol):
+    @property
+    def index(self) -> float: ...
+
 
 YEAR_S = 365 * 24 * 3600.0
 #: допустимое ухудшение доли сорванных дедлайнов, чтобы стратегию рекомендовать
@@ -23,6 +30,8 @@ class Recommendation:
     delta_wait_h: float
     index_before: float
     index_after: float
+    #: освобождаемый объём данных, ГБ (отрицательный эффект — «минус ГБ»)
+    delta_gb: float = 0.0
     #: исходные числа, по которым посчитан эффект (воспроизводимость)
     inputs: dict[str, float] = field(default_factory=dict)
 
@@ -33,7 +42,7 @@ def _build(
     base: str,
     target: str,
     metrics: Mapping[str, Mapping[str, float]],
-    indices: Mapping[str, IndexResult],
+    indices: Mapping[str, HasIndex],
     factor: float,
 ) -> Recommendation:
     a, b = metrics[base], metrics[target]
@@ -59,13 +68,13 @@ def _build(
     }
     return Recommendation(
         kind, base, target, text, d_kwh, d_rub, d_co2, d_miss, d_wait,
-        indices[base].index, indices[target].index, inputs,
+        indices[base].index, indices[target].index, inputs=inputs,
     )  # fmt: skip
 
 
 def build_recommendations(
     metrics: Mapping[str, Mapping[str, float]],
-    indices: Mapping[str, IndexResult],
+    indices: Mapping[str, HasIndex],
     span_s: float,
     base: str = "S0",
 ) -> list[Recommendation]:
@@ -112,3 +121,61 @@ def build_recommendations(
         label = " и ".join(lbl for k, lbl in reasons if k in kinds).lower().capitalize()
         result.append(_build(kinds[0], label, base, target, metrics, indices, factor))
     return result
+
+
+def data_recommendations(
+    duplicate_bytes: int,
+    dark_bytes: int,
+    cost_month: Callable[[float], float],
+    energy_year: Callable[[float], float],
+    index_before: float,
+    index_after_dedup: float,
+    index_after_archive: float,
+) -> list[Recommendation]:
+    """«Удалить дубликаты» и «архивировать тёмные данные»: −ГБ, −руб/мес, −кВт·ч/год."""
+    result = []
+    for kind, label, size, after in (
+        ("dedup", "Удалить подтверждённые дубликаты", duplicate_bytes, index_after_dedup),
+        ("archive_dark", "Архивировать тёмные данные", dark_bytes, index_after_archive),
+    ):
+        if size <= 0:
+            continue
+        gb, rub_month, kwh = size / GB, cost_month(size), energy_year(size)
+        text = (
+            f"{label}: {-gb:+,.2f} ГБ, {-rub_month:+,.0f} руб/мес, {-kwh:+,.1f} кВт·ч в год; "
+            f"индекс {index_before:.3f} → {after:.3f}."
+        )
+        result.append(
+            Recommendation(
+                kind, "", "", text, -kwh, -rub_month * 12, 0.0, 0.0, 0.0, index_before, after,
+                delta_gb=-gb,
+                inputs={"size_bytes": float(size), "rub_month": rub_month, "kwh_year": kwh},
+            )
+        )  # fmt: skip
+    return result
+
+
+def repeat_cache_recommendation(
+    strategy: str,
+    metrics: Mapping[str, float],
+    factor: float,
+    index_before: float,
+    index_after: float,
+) -> Recommendation | None:
+    """«Кэшировать результаты повторных заданий»: доля энергии повторов от энергии объекта."""
+    share = metrics.get("c_redundant_energy", 0.0)
+    if share <= 0:
+        return None
+    d_kwh = -share * metrics["c_energy"] * factor
+    d_rub = -share * metrics["c_cost"] * factor
+    d_co2 = -share * metrics["c_co2"] * factor
+    text = (
+        f"Кэшировать результаты повторных заданий (стратегия {strategy}): "
+        f"{d_kwh:+,.0f} кВт·ч, {d_rub:+,.0f} руб, {d_co2:+,.0f} кг CO₂ за год "
+        f"({share:.1%} энергии); индекс {index_before:.3f} → {index_after:.3f}."
+    )
+    return Recommendation(
+        "cache_repeats", strategy, strategy, text, d_kwh, d_rub, d_co2, 0.0, 0.0,
+        index_before, index_after,
+        inputs={"repeat_share": share, "factor": factor, "energy_kwh": metrics["c_energy"]},
+    )  # fmt: skip
