@@ -69,6 +69,9 @@
   {% set r = report.repeats %}
   <p class="text-sm opacity-70">Повтор — задание с той же командой и тем же набором входных данных (по содержимому), что уже выполнялось раньше.
   Во входных данных импортированных трасс нет информации о датасетах, поэтому входы назначаются синтетически (допущение, ADR-0011).</p>
+  {% if r.jobs_without_command %}
+  <div class="alert alert-warning mb-3">У {{ r.jobs_without_command }} заданий нет идентификатора команды (в трассе не указан исполняемый файл, поле 14 SWF): повторы среди них определить нельзя, в метрику они не входят.</div>
+  {% endif %}
   {% if r.jobs_with_inputs %}
   <div class="stats shadow mb-3">
     <div class="stat"><div class="stat-title">Заданий с известными входами</div><div class="stat-value text-2xl">{{ r.jobs_with_inputs }}</div></div>

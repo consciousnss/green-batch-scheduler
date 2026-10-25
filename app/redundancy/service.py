@@ -54,6 +54,7 @@ def to_rec(d: Dataset) -> DatasetRec:
 @dataclass(frozen=True, slots=True)
 class RepeatSummary:
     jobs_with_inputs: int
+    jobs_without_command: int  # входы известны, но нет хеша команды: повтор не определить
     repeat_jobs: int
     repeat_core_hours: float
     total_core_hours: float
@@ -142,6 +143,7 @@ async def _repeat_summary(
     by_command = Counter(j.command_hash for j in jobs if j.id in repeats and j.command_hash)
     summary = RepeatSummary(
         jobs_with_inputs=len(jobs),
+        jobs_without_command=sum(1 for j in jobs if not j.command_hash),
         repeat_jobs=len(repeats),
         repeat_core_hours=sum(core_hours[i] for i in repeats),
         total_core_hours=sum(core_hours.values()),
@@ -151,11 +153,16 @@ async def _repeat_summary(
 
 
 async def trace_repeat_ids(session: AsyncSession, trace_id: int) -> frozenset[int] | None:
-    """Задания-повторы трассы; None — у заданий трассы нет известных входов (метрика неизвестна)."""
+    """Задания-повторы трассы; None — повторы определить нельзя (нет входов или хешей команд).
+
+    Задания без `command_hash` (в трассе нет идентификатора исполняемого файла) не участвуют.
+    """
     rows = (
         await session.execute(
             select(Job.id, Job.submit_ts, Job.command_hash, Job.input_dataset_ids).where(
-                Job.trace_id == trace_id, func.cardinality(Job.input_dataset_ids) > 0
+                Job.trace_id == trace_id,
+                Job.command_hash.is_not(None),
+                func.cardinality(Job.input_dataset_ids) > 0,
             )
         )
     ).all()
