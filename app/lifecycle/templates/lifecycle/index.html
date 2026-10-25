@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Жизненный цикл данных{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-1">Жизненный цикл данных</h1>
+<p class="text-sm opacity-70 mb-4">Удаление проходит три шага: заявка → подтверждение другим сотрудником → исполнение администратором.
+  Все шаги попадают в <a class="link" href="/audit">журнал изменений</a>.</p>
+
+{% if can_request %}
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <h2 class="card-title">Новая заявка</h2>
+  <form method="post" action="/lifecycle/requests" class="flex flex-wrap items-end gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="form-control"><span class="label-text">ID датасета</span><input class="input input-bordered input-sm w-28" name="dataset_id" required inputmode="numeric"></label>
+    <label class="form-control"><span class="label-text">Действие</span><select class="select select-bordered select-sm" name="action">
+      {% for code, title in actions.items() %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select></label>
+    <label class="form-control grow"><span class="label-text">Причина</span><input class="input input-bordered input-sm" name="reason" maxlength="1000"></label>
+    <button class="btn btn-primary btn-sm">Подать заявку</button>
+  </form>
+  <p class="text-xs opacity-60">ID датасета виден в <a class="link" href="/catalog/datasets">каталоге</a>.</p>
+</div></div>
+{% endif %}
+
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <div class="flex items-center justify-between">
+    <h2 class="card-title">Заявки</h2>
+    {% if can_decide %}
+    <form method="post" action="/lifecycle/run"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm">Применить правила сейчас</button></form>
+    {% endif %}
+  </div>
+  <div class="overflow-x-auto"><table class="table table-sm">
+    <thead><tr><th>№</th><th>Датасет</th><th>Действие</th><th>Причина</th><th>Статус</th><th>Создана</th><th></th></tr></thead>
+    <tbody>
+    {% for r in requests %}
+    <tr>
+      <td>{{ r.id }}</td>
+      <td>{{ r.dataset_name }}<div class="text-xs opacity-60">{{ r.dataset_path }}</div></td>
+      <td>{{ actions[r.action] }}</td>
+      <td class="max-w-xs">{{ r.reason or '—' }}{% if r.message %}<div class="text-xs opacity-60">{{ r.message }}</div>{% endif %}</td>
+      <td><span class="badge {% if r.status == 'executed' %}badge-success{% elif r.status == 'rejected' %}badge-ghost{% elif r.status == 'approved' %}badge-info{% else %}badge-warning{% endif %}">{{ status_titles[r.status] }}</span></td>
+      <td>{{ r.created_at|fmt_dt }}{% if r.requested_by is none %}<div class="text-xs opacity-60">по правилу</div>{% endif %}</td>
+      <td class="whitespace-nowrap">
+        {% if r.status == 'requested' and can_decide %}
+        <form method="post" action="/lifecycle/requests/{{ r.id }}/approve" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-xs btn-success">Подтвердить</button></form>
+        <form method="post" action="/lifecycle/requests/{{ r.id }}/reject" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-xs">Отклонить</button></form>
+        {% elif r.status == 'approved' and can_execute %}
+        <form method="post" action="/lifecycle/requests/{{ r.id }}/execute" class="inline" onsubmit="return confirm('Исполнить заявку? Файл будет удалён без возможности отмены.')"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-xs btn-error">Исполнить</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="text-center">Заявок пока нет.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div></div>
+
+{% if show_rules %}
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <h2 class="card-title">Правила хранения</h2>
+  <p class="text-sm opacity-70">По истечении срока (с даты изменения) «архивировать» переводит датасет в архив сразу, «удалить» только создаёт заявку. Проверка — ежедневно в 03:30 UTC.</p>
+  <table class="table table-sm">
+    <thead><tr><th>Категория</th><th class="text-right">Срок, дней</th><th>По истечении срока</th><th></th></tr></thead>
+    <tbody>
+    {% for rule in rules %}
+    <tr><td>{{ rule.category }}</td><td class="text-right">{{ rule.keep_days }}</td><td>{{ actions[rule.action] }}</td>
+      <td>{% if can_edit_rules %}<form method="post" action="/lifecycle/rules/{{ rule.id }}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-xs btn-outline">Удалить</button></form>{% endif %}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="text-center">Правил нет: данные хранятся бессрочно.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if can_edit_rules %}
+  <form method="post" action="/lifecycle/rules" class="flex flex-wrap items-end gap-2 mt-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="form-control"><span class="label-text">Категория</span><input class="input input-bordered input-sm" name="category" required maxlength="64"></label>
+    <label class="form-control"><span class="label-text">Срок, дней</span><input class="input input-bordered input-sm w-28" name="keep_days" required inputmode="numeric"></label>
+    <label class="form-control"><span class="label-text">По истечении срока</span><select class="select select-bordered select-sm" name="action">
+      {% for code, title in actions.items() %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select></label>
+    <button class="btn btn-primary btn-sm">Добавить правило</button>
+  </form>
+  {% endif %}
+</div></div>
+{% endif %}
+{% endblock %}

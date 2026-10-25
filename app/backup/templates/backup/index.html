@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Резервные копии{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-1">Резервное копирование</h1>
+<p class="text-sm opacity-70 mb-4">Копируются БД (таблицы) и каталог датасетов; архивы шифруются AES-256-GCM. Хранилище: {{ target }},
+  хранится цепочек: {{ keep_chains }}. Ночная копия — в 02:30 UTC (раз в неделю полная).</p>
+{% if not key_set %}
+<div class="alert alert-warning mb-4">Не задан BACKUP_KEY: создание копий недоступно (<code>python -c "import os,base64; print(base64.b64encode(os.urandom(32)).decode())"</code>).</div>
+{% endif %}
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <h2 class="card-title">Новая копия</h2>
+  <form method="post" action="/backups" class="flex flex-wrap gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-primary" name="kind" value="full" {% if not key_set %}disabled{% endif %}>Полная</button>
+    <button class="btn" name="kind" value="incremental" {% if not key_set %}disabled{% endif %}>Инкрементальная</button>
+  </form>
+</div></div>
+
+<div id="backups-body" {% if running %}hx-get="/backups" hx-trigger="every 3s" hx-select="#backups-body" hx-target="#backups-body" hx-swap="outerHTML"{% endif %}>
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <h2 class="card-title">Копии</h2>
+  <div class="overflow-x-auto"><table class="table table-sm">
+    <thead><tr><th>Копия</th><th>Вид</th><th>Родитель</th><th>Статус</th><th class="text-right">Записей</th><th class="text-right">Объём</th><th>Проверка</th><th></th></tr></thead>
+    <tbody>
+    {% for b in backups %}
+    <tr>
+      <td>{{ b.uid }}<div class="text-xs opacity-60">{{ b.started_at|fmt_dt }}</div></td>
+      <td>{{ 'полная' if b.kind == 'full' else ('инкрементальная' if b.kind == 'incremental' else 'авто') }}</td>
+      <td>{{ b.parent_uid or '—' }}</td>
+      <td>{% if b.status == 'done' %}<span class="badge badge-success">готово</span>{% elif b.status == 'running' %}<span class="badge badge-info">выполняется</span>{% else %}<span class="badge badge-error" title="{{ b.message }}">сбой</span>{% endif %}
+        {% if b.message %}<div class="text-xs text-error">{{ b.message }}</div>{% endif %}</td>
+      <td class="text-right">{{ b.entries_count }}</td>
+      <td class="text-right">{{ b.size_bytes|fmt_bytes }}</td>
+      <td>{% if b.verify_status == 'ok' %}<span class="badge badge-success">хеши совпали</span><div class="text-xs opacity-60">{{ b.verified_at|fmt_dt }}</div>
+        {% elif b.verify_status == 'failed' %}<span class="badge badge-error">нарушена</span><div class="text-xs text-error">{{ b.verify_message }}</div>
+        {% else %}—{% endif %}</td>
+      <td class="whitespace-nowrap">
+        {% if b.status == 'done' %}
+        <form method="post" action="/backups/{{ b.id }}/verify" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-xs">Проверить</button></form>
+        <form method="post" action="/backups/{{ b.id }}/restore" class="inline" onsubmit="return confirm('Восстановить копию в отдельный каталог и новую БД?')"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-xs btn-outline">Восстановить</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="text-center">Копий пока нет. Создайте полную копию.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div></div>
+
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <h2 class="card-title">Восстановления</h2>
+  <p class="text-sm opacity-70">Файлы и БД восстанавливаются отдельно от рабочих (новый каталог и база <code>restore_N</code>); хеши сверяются с манифестом.</p>
+  <div class="overflow-x-auto"><table class="table table-sm">
+    <thead><tr><th>№</th><th>Копия</th><th>Каталог</th><th>БД</th><th>Статус</th><th class="text-right">Файлов проверено</th><th class="text-right">Таблиц проверено</th></tr></thead>
+    <tbody>
+    {% for r in restores %}
+    <tr><td>{{ r.id }}</td><td>{{ r.backup_uid }}</td><td>{{ r.target_dir }}</td><td>{{ r.target_db }}</td>
+      <td>{% if r.status == 'done' %}<span class="badge badge-success">хеши совпали</span>{% elif r.status == 'running' %}<span class="badge badge-info">выполняется</span>{% else %}<span class="badge badge-error">сбой</span><div class="text-xs text-error">{{ r.message }}</div>{% endif %}</td>
+      <td class="text-right">{{ r.files_checked }}</td><td class="text-right">{{ r.tables_checked }}</td></tr>
+    {% else %}
+    <tr><td colspan="7" class="text-center">Восстановлений не было.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div></div>
+</div>
+{% endblock %}
