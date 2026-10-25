@@ -5,6 +5,8 @@ from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+import app.auth.models  # noqa: F401  (внешние ключи на auth.users; нужен в процессе воркера)
+import app.catalog.models  # noqa: F401  (внешние ключи на catalog.*)
 from app.core.clock import utcnow
 from app.core.db import Audited, Base
 
