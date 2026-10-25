@@ -15,6 +15,10 @@ class DataStats:
     dark_bytes: int
     no_metadata_count: int
     anomaly_count: int
+    #: объём активных датасетов старше срока retention своей категории (ADR-0014)
+    overdue_bytes: int = 0
+    #: объём активных датасетов вне последней завершённой цепочки копий (ADR-0014)
+    unbacked_bytes: int = 0
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
@@ -37,4 +41,6 @@ def compute_group_b(stats: DataStats) -> dict[str, float]:
         "d_dark_share": share(stats.dark_bytes, total),
         "d_nometa_share": share(stats.no_metadata_count, count),
         "d_anomaly_share": share(stats.anomaly_count, count),
+        "d_overdue_share": share(stats.overdue_bytes, total),
+        "d_unbacked_share": share(stats.unbacked_bytes, total),
     }

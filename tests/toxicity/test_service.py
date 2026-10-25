@@ -21,7 +21,7 @@ async def _seed_twice_and_load(s: Any) -> tuple[bool, bool, list[Any], int]:
 def test_default_metrics_seeded_once_and_loaded_in_order() -> None:
     first, second, defs, count = _seed_twice_and_load()
     assert first is True and second is False
-    assert [d.code for d in defs] == [d.code for d in ALL_DEFAULTS] and count == 15
+    assert [d.code for d in defs] == [d.code for d in ALL_DEFAULTS] and count == 17
     assert all("ЗАГЛУШКА" in d.weight_source for d in defs)
 
 
@@ -39,4 +39,4 @@ async def _remove_one_and_reseed(s: Any) -> tuple[bool, int]:
 
 def test_seeding_adds_only_missing_codes() -> None:
     added, count = _remove_one_and_reseed()
-    assert added is True and count == 15
+    assert added is True and count == 17
