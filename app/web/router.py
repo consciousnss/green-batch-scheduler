@@ -12,11 +12,6 @@ from app.web.templating import templates
 router = APIRouter()
 
 
-@router.get("/", response_class=HTMLResponse)
-async def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "index.html")
-
-
 @router.get("/about", response_class=HTMLResponse)
 async def about(
     request: Request, settings: Annotated[Settings, Depends(get_settings)]
