@@ -1,4 +1,4 @@
-.PHONY: up down test lint fmt migrate revision seed data trace
+.PHONY: up down test lint fmt migrate revision seed data trace import-traces
 
 COMPOSE ?= docker compose
 
@@ -45,3 +45,7 @@ trace:
 		curl -fsSL -A "Mozilla/5.0" -o $(TRACE_FILE) $(TRACE_URL) || { rm -f $(TRACE_FILE); echo "Не удалось скачать трассу"; exit 1; }; \
 	fi
 	@echo "$(TRACE_SHA256)  $(TRACE_FILE)" | sha256sum -c - || { rm -f $(TRACE_FILE); echo "Контрольная сумма трассы не совпала, файл удалён"; exit 1; }
+
+# Загрузить трассы из data/traces в каталог (доступны в UI: «Каталог → Трассы»)
+import-traces:
+	uv run python -m app.inventory.import_traces
