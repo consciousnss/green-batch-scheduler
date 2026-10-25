@@ -27,6 +27,7 @@ VIEW = {
     "traces": {Role.PLANNER, Role.ADMIN, Role.AUDITOR},
     "node-profiles": {Role.PLANNER, Role.AUDITOR},
     "tariffs": {Role.PLANNER, Role.AUDITOR},
+    "metrics": {Role.PLANNER, Role.AUDITOR},
 }
 
 
@@ -43,6 +44,7 @@ EDIT = {
     "jobs": {Role.PLANNER, Role.OWNER},
     "node-profiles": {Role.PLANNER},
     "tariffs": {Role.PLANNER},
+    "metrics": {Role.PLANNER},
 }
 
 
@@ -176,3 +178,30 @@ def test_tariff_form_roundtrip(client: TestClient) -> None:
     item = _first_id(client, "tariffs")
     form = client.get(f"/catalog/tariffs/{item}/edit").text
     assert "ночь; 0; 7; 3.5" in form
+
+
+def test_metric_weight_edit_is_validated_and_audited(client: TestClient) -> None:
+    as_role(client, Role.PLANNER)
+    token = csrf_from(client, "/catalog/metrics/new")
+    data = {
+        "csrf_token": token,
+        "code": "c_test",
+        "group": "A",
+        "title": "Проверочная метрика",
+        "x_good": "1",
+        "x_bad": "1",
+        "weight": "2",
+        "weight_source": "ТЕСТ",
+    }
+    same = client.post("/catalog/metrics", data=data)
+    assert same.status_code == 422 and "должны различаться" in same.text
+    data["x_bad"] = "5"
+    assert client.post("/catalog/metrics", data=data, follow_redirects=False).status_code == 303
+    item = _first_id(client, "metrics")
+    data["weight"] = "3"
+    updated = client.post(f"/catalog/metrics/{item}", data=data, follow_redirects=False)
+    assert updated.status_code == 303
+    auditor = TestClient(create_app(), raise_server_exceptions=False)
+    as_role(auditor, Role.AUDITOR)
+    page = auditor.get("/audit?tab=changes").text
+    assert "eco.metric_defs" in page and "weight" in page

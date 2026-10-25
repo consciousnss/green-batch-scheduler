@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.auth.models import Role
 from app.catalog import models, schemas
 from app.core.db import Base
+from app.toxicity.models import MetricDefRow
 
 STAFF = frozenset({Role.PLANNER})
 
@@ -278,8 +279,51 @@ SOURCES = EntitySpec(
     custom_forms=True,
 )
 
+METRICS = EntitySpec(
+    key="metrics",
+    title="Метрики",
+    title_one="метрику",
+    model=MetricDefRow,
+    columns=(
+        Column("code", "Код"),
+        Column("group", "Группа"),
+        Column("title", "Название"),
+        Column("x_good", "«Хорошо» (d=0.8)", "number"),
+        Column("x_bad", "«Плохо» (d=0.2)", "number"),
+        Column("weight", "Вес", "number"),
+        Column("relative_to_baseline", "От S0", "bool"),
+        Column("weight_source", "Источник", sortable=False),
+    ),
+    default_sort="code",
+    view_roles=_PLANNING_READERS,
+    schema=schemas.MetricDefIn,
+    fields=(
+        FormField("code", "Код", required=True, help="Латиница, например c_energy"),
+        FormField(
+            "group",
+            "Группа",
+            "select",
+            choices=(("A", "A — вычисления"), ("B", "B — данные")),
+        ),
+        FormField("title", "Название", required=True),
+        FormField("unit", "Единица"),
+        FormField("x_good", "Значение «хорошо» (желательность 0.8)", "number", required=True),
+        FormField("x_bad", "Значение «плохо» (желательность 0.2)", "number", required=True),
+        FormField("weight", "Вес", "number", required=True, help="Веса нормируются на сумму 1"),
+        FormField("relative_to_baseline", "Значения — отношение к базовой стратегии S0", "bool"),
+        FormField(
+            "weight_source",
+            "Источник весов и опорных значений",
+            "textarea",
+            required=True,
+            help="Опрос экспертов, литература и т.п.",
+        ),
+    ),
+    search=("code", "title"),
+)
+
 SPECS: dict[str, EntitySpec] = {
-    s.key: s for s in (DATASETS, JOBS, SOURCES, TRACES, NODE_PROFILES, TARIFFS)
+    s.key: s for s in (DATASETS, JOBS, SOURCES, TRACES, NODE_PROFILES, TARIFFS, METRICS)
 }
 
 __all__ = ["SPECS", "Column", "EntitySpec", "Filter", "FormField"]
