@@ -18,6 +18,8 @@ class Settings(BaseSettings):
 
     secret_key: str = "change-me"
     session_max_age_s: int = 8 * 3600
+    # Cookie сессии только по HTTPS: включить за TLS-терминатором (SESSION_HTTPS_ONLY=true)
+    session_https_only: bool = False
     # В разработке отключается (LOGIN_RATE_LIMIT_ENABLED=false); в проде должен быть включён
     login_rate_limit_enabled: bool = True
     login_max_failures: int = 5
