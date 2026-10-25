@@ -42,7 +42,8 @@ TABLES = (
     "audit.change_log, audit.access_log, auth.users, catalog.datasets, catalog.jobs, "
     "catalog.sources, catalog.traces, catalog.node_profiles, catalog.tariffs, "
     "sim.experiments, sim.runs, sim.run_metrics, sim.power_series, "
-    "eco.metric_defs, eco.recommendations, eco.storage_profiles, eco.duplicate_decisions, eco.snapshots"
+    "eco.metric_defs, eco.recommendations, eco.storage_profiles, eco.duplicate_decisions, eco.snapshots, "
+    "ops.backups, ops.backup_files, ops.restores, ops.retention_rules, ops.deletion_requests"
 )
 
 

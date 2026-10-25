@@ -1,4 +1,4 @@
-.PHONY: up down test lint fmt migrate revision seed data trace import-traces
+.PHONY: up down test lint fmt migrate revision seed data trace import-traces backup-demo
 
 COMPOSE ?= docker compose
 
@@ -49,3 +49,7 @@ trace:
 # Загрузить трассы из data/traces в каталог (доступны в UI: «Каталог → Трассы»)
 import-traces:
 	uv run python -m app.inventory.import_traces
+
+# Сценарий резервного копирования для защиты: full -> изменения -> incremental -> авария -> restore
+backup-demo:
+	uv run python -m app.backup.demo

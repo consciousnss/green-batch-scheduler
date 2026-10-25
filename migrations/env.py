@@ -9,9 +9,11 @@ from sqlalchemy.ext.asyncio import create_async_engine
 # Модели должны быть импортированы, чтобы попасть в Base.metadata (autogenerate)
 import app.audit.models  # noqa: F401
 import app.auth.models  # noqa: F401
+import app.backup.models  # noqa: F401
 import app.catalog.models  # noqa: F401
 import app.costs.models  # noqa: F401
 import app.experiments.models  # noqa: F401
+import app.lifecycle.models  # noqa: F401
 import app.redundancy.models  # noqa: F401
 import app.reports.models  # noqa: F401
 import app.toxicity.models  # noqa: F401
