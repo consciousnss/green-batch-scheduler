@@ -218,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Данные и трассы заданий (создаются `make data`, в репозиторий не кладём)
+/data/
