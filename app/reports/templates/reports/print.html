@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{{ table.title }}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font: 11px/1.35 system-ui, sans-serif; color: #111; margin: 16px; }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    .meta { color: #555; margin-bottom: 10px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #999; padding: 2px 5px; text-align: left; vertical-align: top; word-break: break-word; }
+    th { background: #eee; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; }
+    .noprint button { margin-bottom: 10px; }
+    @media print { .noprint { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="noprint"><button onclick="window.print()">Печать / сохранить как PDF</button> <a href="/reports">К списку отчётов</a></div>
+  <h1>{{ table.title }}</h1>
+  <div class="meta">Сформировано {{ now.strftime('%d.%m.%Y %H:%M') }} UTC, пользователь {{ author }}. Строк: {{ rows|length }}.</div>
+  {% if rows %}
+  <table>
+    <thead><tr>{% for h in table.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p>Данных для отчёта нет.</p>
+  {% endif %}
+</body>
+</html>
