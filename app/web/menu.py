@@ -40,6 +40,7 @@ MENU: tuple[MenuItem, ...] = (
     MenuItem("Эксперименты", "/experiments", frozenset({Role.PLANNER, Role.ADMIN, Role.AUDITOR})),
     MenuItem("Пользователи", "/admin/users", frozenset({Role.ADMIN})),
     MenuItem("Журналы", "/audit", frozenset({Role.ADMIN, Role.AUDITOR})),
+    MenuItem("Отчёты", "/reports", frozenset({Role.ADMIN, Role.AUDITOR})),
     MenuItem("Об авторе", "/about"),
 )
 

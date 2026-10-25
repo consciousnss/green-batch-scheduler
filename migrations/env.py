@@ -13,6 +13,7 @@ import app.catalog.models  # noqa: F401
 import app.costs.models  # noqa: F401
 import app.experiments.models  # noqa: F401
 import app.redundancy.models  # noqa: F401
+import app.reports.models  # noqa: F401
 import app.toxicity.models  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base
