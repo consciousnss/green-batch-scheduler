@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Стоимость хранения{% endblock %}
 {% block content %}
+{% if missing %}
+<h1 class="text-2xl font-semibold mb-1">Стоимость и энергия хранения</h1>
+<div class="alert alert-warning">{{ missing }} <a class="link" href="/catalog/storage-profiles">Профили хранилища</a></div>
+{% else %}
 <h1 class="text-2xl font-semibold mb-1">Стоимость и энергия хранения</h1>
 <p class="text-sm opacity-70 mb-4">Профиль «{{ profile.name }}»: {{ profile.rub_per_gb_month }} руб/ГБ·мес, {{ profile.w_per_tb }} Вт/ТБ, PUE {{ profile.pue }}.
   Источник значений: {{ profile.source }} <a class="link" href="/catalog/storage-profiles">Изменить</a></p>
@@ -22,4 +26,5 @@
 </div></div>
 {% endfor %}
 </div>
+{% endif %}
 {% endblock %}
