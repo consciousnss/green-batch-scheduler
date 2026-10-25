@@ -51,7 +51,7 @@ def calculate(
     if total <= 0:
         raise ValueError("Нет ни одной метрики с положительным весом.")
     weights = {code: w / total for code, w in raw_weights.items()}
-    toxicity = sum(weights[code] * tox[code] for code in tox)
+    toxicity = min(1.0, max(0.0, sum(weights[code] * tox[code] for code in tox)))
     return IndexResult(tox, weights, toxicity, 1.0 - toxicity, category(toxicity), tuple(skipped))
 
 
@@ -79,7 +79,7 @@ def combine(
         if total <= 0 or w_compute < 0 or w_data < 0:
             raise ValueError("Веса составляющих индекса должны быть неотрицательны, сумма > 0.")
         w_c, w_d, tox_d = w_compute / total, w_data / total, data.toxicity
-    toxicity = w_c * compute.toxicity + w_d * (tox_d or 0.0)
+    toxicity = min(1.0, max(0.0, w_c * compute.toxicity + w_d * (tox_d or 0.0)))
     return CombinedIndex(
         compute.toxicity, tox_d, w_c, w_d, toxicity, 1.0 - toxicity, category(toxicity)
     )
