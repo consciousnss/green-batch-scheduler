@@ -1,0 +1,14 @@
+{# Фрагмент прогресса; опрашивает сервер раз в секунду, пока эксперимент не завершён #}
+<div id="exp-progress" {% if experiment.status not in ('done', 'failed') %}hx-get="/experiments/{{ experiment.id }}/progress" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
+  {% if experiment.status == 'failed' %}
+  <div class="alert alert-error" role="alert">Эксперимент не выполнен: {{ experiment.message }}</div>
+  {% else %}
+  <p>{{ progress.message or 'Ожидание запуска…' }}</p>
+  {% if progress.total %}
+  <progress class="progress progress-primary w-full" value="{{ progress.done }}" max="{{ progress.total }}"></progress>
+  <p class="text-sm">Шаг {{ progress.done }} из {{ progress.total }}</p>
+  {% else %}
+  <progress class="progress progress-primary w-full"></progress>
+  {% endif %}
+  {% endif %}
+</div>

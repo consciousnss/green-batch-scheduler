@@ -116,3 +116,21 @@ class TariffIn(_Form):
     @classmethod
     def _check(cls, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return validate_zones(value)
+
+
+class MetricDefIn(_Form):
+    code: str = Field(min_length=1, max_length=32, pattern=r"^[a-z][a-z0-9_]*$")
+    group: Literal["A", "B"] = "A"
+    title: str = Field(min_length=1, max_length=255)
+    unit: str = Field(default="", max_length=32)
+    x_good: float
+    x_bad: float
+    weight: float = Field(ge=0)
+    relative_to_baseline: bool = False
+    weight_source: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _references_differ(self) -> "MetricDefIn":
+        if self.x_good == self.x_bad:
+            raise ValueError("Опорные значения «хорошо» и «плохо» должны различаться.")
+        return self
