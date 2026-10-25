@@ -17,6 +17,7 @@ def create_celery() -> Celery:
             "app.inventory.tasks",
             "app.experiments.tasks",
             "app.reports.tasks",
+            "app.backup.tasks",
         ],
     )
     celery.conf.update(
@@ -29,7 +30,11 @@ def create_celery() -> Celery:
             "reports-daily-snapshot": {
                 "task": "reports.snapshot",
                 "schedule": crontab(hour=3, minute=0),
-            }
+            },
+            "backup-nightly": {
+                "task": "backup.nightly",
+                "schedule": crontab(hour=2, minute=30),
+            },
         },
     )
     return celery
