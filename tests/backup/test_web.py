@@ -164,7 +164,7 @@ def test_tasks_run_backup_end_to_end(tmp_path: Any) -> None:
 
     @with_session
     async def fetch(s: Any) -> Backup:
-        row = await s.get(Backup, backup_id)
+        row: Backup | None = await s.get(Backup, backup_id)
         assert row is not None
         return row
 
