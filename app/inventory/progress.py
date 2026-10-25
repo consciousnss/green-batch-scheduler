@@ -20,9 +20,9 @@ class ProgressSink(Protocol):
 
 
 class RedisProgress:
-    def __init__(self, redis: Redis, task_id: str) -> None:
+    def __init__(self, redis: Redis, task_id: str, key: str | None = None) -> None:
         self._redis = redis
-        self._key = progress_key(task_id)
+        self._key = key or progress_key(task_id)
 
     async def update(self, state: str, done: int, total: int | None, message: str = "") -> None:
         await self._redis.hset(  # type: ignore[misc]
@@ -37,8 +37,10 @@ class RedisProgress:
         await self._redis.expire(self._key, TTL_S)
 
 
-async def read_progress(redis: Redis, task_id: str) -> dict[str, str | int | None]:
-    data = await redis.hgetall(progress_key(task_id))  # type: ignore[misc]
+async def read_progress(
+    redis: Redis, task_id: str, key: str | None = None
+) -> dict[str, str | int | None]:
+    data = await redis.hgetall(key or progress_key(task_id))  # type: ignore[misc]
     if not data:
         return {"state": "pending", "done": 0, "total": None, "message": ""}
     total = int(data.get("total", -1))
