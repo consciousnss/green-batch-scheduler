@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ experiment.name }}{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+  <div>
+    <h1 class="text-2xl font-semibold">{{ experiment.name }}</h1>
+    <p class="text-sm opacity-70">
+      Трасса № {{ experiment.trace_id }}, узлов {{ experiment.node_count }}, PUE {{ experiment.pue }}, seed {{ experiment.seed }},
+      простой до выключения {{ experiment.params.idle_timeout_s|int }} с, минимум включённых {{ experiment.params.min_on }}.
+      Общий горизонт учёта: {{ '%.1f'|format(experiment.horizon_s / 3600) }} ч.
+    </p>
+  </div>
+  <div class="flex gap-2">
+    <a class="btn" href="/experiments">К списку</a>
+    {% if can_run %}<a class="btn btn-outline" href="/experiments/new?copy_of={{ experiment.id }}">Повторить с этими настройками</a>{% endif %}
+  </div>
+</div>
+
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <h2 class="card-title">Сравнение стратегий</h2>
+  <div class="overflow-x-auto">
+  <table class="table table-zebra">
+    <thead><tr><th>Показатель</th>{% for c in codes %}<th class="text-right" title="{{ strategy_titles.get(c, '') }}">{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      <tr class="font-semibold"><td>Индекс экологичности (выше — лучше)</td>
+        {% for r in runs %}<td class="text-right {% if r.strategy == best_index %}text-success{% endif %}">{{ '%.3f'|format(r.index) }}</td>{% endfor %}</tr>
+      <tr><td>Оценка по шкале токсичности</td>{% for r in runs %}<td class="text-right">{{ r.category }}</td>{% endfor %}</tr>
+      <tr><td>Токсичность вычислений (0 — нет, 1 — критическая)</td>{% for r in runs %}<td class="text-right">{{ '%.3f'|format(r.toxicity) }}</td>{% endfor %}</tr>
+      {% for row in rows %}
+      <tr><td>{{ row.def.title }}{% if row.def.unit %}, <span class="opacity-70">{{ row.def.unit }}</span>{% endif %}
+          <span class="opacity-50 text-xs">{{ '↓' if row.lower else '↑' }}</span></td>
+        {% for c in codes %}{% set v = row.by_strategy[c] %}
+        <td class="text-right {% if c == row.best %}font-semibold text-success{% endif %}">{% if v is none %}—{% else %}{{ '%.4g'|format(v) }}{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+      <tr><td>Включений / выключений узлов</td>{% for r in runs %}<td class="text-right">{{ r.details.boots }} / {{ r.details.shutdowns }}</td>{% endfor %}</tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="text-sm opacity-70">Метрики с пометкой «доля от S0» нормированы на базовую стратегию. Опорные значения и веса —
+  экспертные заглушки до опроса экспертов (см. «Метрики»). Лучшее значение в строке выделено.</p>
+</div></div>
+
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <h2 class="card-title">Рекомендации</h2>
+  {% if recommendations %}
+  <ul class="list-disc ml-6 space-y-2">{% for r in recommendations %}<li>{{ r.text }}</li>{% endfor %}</ul>
+  <p class="text-sm opacity-70">Прогноз за год — линейная экстраполяция с длительности трассы.</p>
+  {% else %}
+  <p>Ни одна стратегия не даёт улучшения без срыва дедлайнов сверх допуска (5 п.п.).</p>
+  {% endif %}
+</div></div>
+
+<div class="grid lg:grid-cols-2 gap-4">
+  <div class="card bg-base-100 shadow lg:col-span-2"><div class="card-body"><h2 class="card-title">Мощность объекта во времени</h2><div id="chart-power" style="height:340px"></div></div></div>
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Энергия по состояниям узлов, кВт·ч</h2><div id="chart-states" style="height:320px"></div></div></div>
+  <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Энергия по тарифным зонам, кВт·ч</h2><div id="chart-zones" style="height:320px"></div></div></div>
+  <div class="card bg-base-100 shadow lg:col-span-2"><div class="card-body"><h2 class="card-title">Индекс экологичности</h2><div id="chart-index" style="height:260px"></div></div></div>
+</div>
+
+<script id="chart-data" type="application/json">{{ chart|tojson }}</script>
+<script>
+(function () {
+  if (typeof echarts === "undefined") {
+    document.querySelectorAll('[id^="chart-"]').forEach(el => { el.textContent = "Графики недоступны: не загрузилась библиотека ECharts (нужен интернет)."; });
+    return;
+  }
+  const data = JSON.parse(document.getElementById("chart-data").textContent);
+  const make = (id, option) => { const c = echarts.init(document.getElementById(id)); c.setOption(option); window.addEventListener("resize", () => c.resize()); };
+  const STATES = {busy: "работа", idle: "простой", boot: "загрузка/выключение", off: "выключен"};
+  make("chart-power", {
+    tooltip: {trigger: "axis"}, legend: {top: 0}, grid: {left: 55, right: 20, top: 40, bottom: 55},
+    xAxis: {type: "value", name: "время, ч"}, yAxis: {type: "value", name: "кВт"},
+    dataZoom: [{type: "inside"}, {type: "slider"}],
+    series: data.codes.map(c => ({name: c, type: "line", showSymbol: false, sampling: "lttb", data: data.power[c]}))
+  });
+  make("chart-states", {
+    tooltip: {trigger: "axis"}, legend: {top: 0}, grid: {left: 60, right: 20, top: 40, bottom: 30},
+    xAxis: {type: "category", data: data.codes}, yAxis: {type: "value"},
+    series: Object.keys(STATES).map(k => ({name: STATES[k], type: "bar", stack: "e", data: data.codes.map(c => +(data.states[c][k] || 0).toFixed(3))}))
+  });
+  const zoneNames = [...new Set(data.codes.flatMap(c => Object.keys(data.zones[c])))];
+  make("chart-zones", {
+    tooltip: {trigger: "axis"}, legend: {top: 0}, grid: {left: 60, right: 20, top: 40, bottom: 30},
+    xAxis: {type: "category", data: data.codes}, yAxis: {type: "value"},
+    series: zoneNames.map(z => ({name: z, type: "bar", stack: "z", data: data.codes.map(c => +(data.zones[c][z] || 0).toFixed(3))}))
+  });
+  make("chart-index", {
+    tooltip: {}, grid: {left: 60, right: 20, top: 20, bottom: 30},
+    xAxis: {type: "category", data: data.codes}, yAxis: {type: "value", min: 0, max: 1},
+    series: [{type: "bar", data: data.codes.map(c => data.index[c]), label: {show: true, position: "top"}}]
+  });
+})();
+</script>
+{% endblock %}

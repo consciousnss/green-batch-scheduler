@@ -1,7 +1,15 @@
 from dataclasses import dataclass
 
 from app.auth.models import Role
-from app.catalog.registry import DATASETS, JOBS, NODE_PROFILES, SOURCES, TARIFFS, TRACES
+from app.catalog.registry import (
+    DATASETS,
+    JOBS,
+    METRICS,
+    NODE_PROFILES,
+    SOURCES,
+    TARIFFS,
+    TRACES,
+)
 
 
 @dataclass(frozen=True)
@@ -22,6 +30,8 @@ MENU: tuple[MenuItem, ...] = (
     MenuItem(TRACES.title, f"/catalog/{TRACES.key}", TRACES.view_roles),
     MenuItem(NODE_PROFILES.title, f"/catalog/{NODE_PROFILES.key}", NODE_PROFILES.view_roles),
     MenuItem(TARIFFS.title, f"/catalog/{TARIFFS.key}", TARIFFS.view_roles),
+    MenuItem(METRICS.title, f"/catalog/{METRICS.key}", METRICS.view_roles),
+    MenuItem("Эксперименты", "/experiments", frozenset({Role.PLANNER, Role.ADMIN, Role.AUDITOR})),
     MenuItem("Пользователи", "/admin/users", frozenset({Role.ADMIN})),
     MenuItem("Журналы", "/audit", frozenset({Role.ADMIN, Role.AUDITOR})),
     MenuItem("Об авторе", "/about"),

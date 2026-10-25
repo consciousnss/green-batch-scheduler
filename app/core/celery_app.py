@@ -11,7 +11,7 @@ def create_celery() -> Celery:
         "green_batch",
         broker=redis_url,
         backend=redis_url,
-        include=["app.core.tasks", "app.inventory.tasks"],
+        include=["app.core.tasks", "app.inventory.tasks", "app.experiments.tasks"],
     )
     celery.conf.update(
         task_serializer="json",
