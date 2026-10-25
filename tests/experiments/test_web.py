@@ -150,3 +150,38 @@ def test_copy_prefills_form(client: TestClient, ids: dict[str, int]) -> None:
     as_role(client, Role.PLANNER)
     page = client.get(f"/experiments/new?copy_of={experiment_id}")
     assert page.status_code == 200 and "(повтор)" in page.text and 'value="5"' in page.text
+
+
+def test_sensitivity_block_and_csv_exports(client: TestClient, ids: dict[str, int]) -> None:
+    experiment_id = _create(ids)
+    _execute(experiment_id, Progress())
+    as_role(client, Role.AUDITOR)
+    page = client.get(f"/experiments/{experiment_id}").text
+    assert "Чувствительность к весам" in page and "saveAsImage" in page
+    for kind, marker in (("runs", "Индекс"), ("metrics", "c_energy"), ("sensitivity", "equal")):
+        response = client.get(f"/experiments/{experiment_id}/export/{kind}.csv")
+        assert response.status_code == 200
+        assert response.content.startswith(b"\xef\xbb\xbf")
+        assert marker in response.content.decode("utf-8-sig")
+    assert client.get(f"/experiments/{experiment_id}/export/bogus.csv").status_code == 404
+
+
+def test_exports_need_a_finished_experiment_and_a_staff_role(
+    client: TestClient, ids: dict[str, int]
+) -> None:
+    from app.experiments.models import Experiment
+    from tests.conftest import with_session
+
+    experiment_id = _create(ids)
+
+    @with_session
+    async def pending(s: Any) -> None:
+        (await s.get(Experiment, experiment_id)).status = "pending"
+        await s.commit()
+
+    pending()
+    as_role(client, Role.PLANNER)
+    assert client.get(f"/experiments/{experiment_id}/export/runs.csv").status_code == 409
+    owner = TestClient(create_app(), raise_server_exceptions=False)
+    as_role(owner, Role.OWNER)
+    assert owner.get(f"/experiments/{experiment_id}/export/runs.csv").status_code == 403

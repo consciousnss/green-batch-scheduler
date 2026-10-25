@@ -8,12 +8,13 @@ from sqlalchemy import select
 from app.auth.deps import SessionDep, require_role
 from app.auth.models import Role, User
 from app.catalog.models import NodeProfile, Tariff, Trace
-from app.core.errors import AppError, Conflict, ValidationFailed
+from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from app.core.redis import get_redis
-from app.experiments import service
+from app.experiments import exports, service
 from app.experiments.models import Experiment
 from app.experiments.tasks import lock_key, progress_key, run_experiment_task
 from app.inventory.progress import read_progress
+from app.reports import export as reports_export
 from app.scheduling.registry import STRATEGIES
 from app.web.templating import flash, templates
 
@@ -133,6 +134,7 @@ async def experiment_detail(
     }
     if experiment.status == "done":
         context.update(await service.load_comparison(session, experiment))
+        context["sensitivity"] = await service.load_sensitivity(session, experiment)
         return templates.TemplateResponse(request, "experiments/detail.html", context)
     context["progress"] = await read_progress(
         redis, str(experiment.id), progress_key(experiment.id)
@@ -155,3 +157,39 @@ async def experiment_progress(
     if experiment.status in ("done", "failed"):
         response.headers["HX-Refresh"] = "true"
     return response
+
+
+EXPORT_KINDS = {
+    "runs": "итоги по стратегиям",
+    "metrics": "значения метрик",
+    "sensitivity": "анализ чувствительности",
+}
+
+
+@router.get("/{experiment_id:int}/export/{kind}.csv")
+async def experiment_export(
+    experiment_id: int, kind: str, session: SessionDep, user: Viewer
+) -> Response:
+    experiment = await service.get_experiment(session, experiment_id)
+    if experiment.status != "done":
+        raise Conflict("Выгрузка доступна после завершения эксперимента.")
+    if kind not in EXPORT_KINDS:
+        raise NotFound("Такой выгрузки нет.")
+    if kind == "runs":
+        comparison = await service.load_comparison(session, experiment)
+        table = exports.runs_table(comparison["runs"])
+    elif kind == "metrics":
+        values = await service.load_run_values(session, experiment)
+        table = exports.metrics_table(values, service.definitions_from_snapshot(experiment))
+    else:
+        report = await service.load_sensitivity(session, experiment)
+        if report is None:
+            raise Conflict("Для анализа чувствительности нужно не менее двух стратегий.")
+        table = exports.sensitivity_table(report)
+    return Response(
+        reports_export.to_csv(table.headers, table.rows),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="experiment-{experiment_id}-{kind}.csv"'
+        },
+    )
