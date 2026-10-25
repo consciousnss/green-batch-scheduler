@@ -1,0 +1,80 @@
+{# Универсальная таблица каталога: сортировка, пагинация (HTMX). Контекст: spec, page, can_edit #}
+{% set params = page.params %}
+<div id="table">
+  <div class="overflow-x-auto bg-base-100 rounded-box shadow">
+    <table class="table table-sm">
+      <thead>
+        <tr>
+          {% for c in spec.columns %}
+          <th>
+            {% if c.sortable %}
+            {% set next_dir = 'desc' if (params.sort == c.key and params.direction == 'asc') else 'asc' %}
+            {% set url = '/catalog/' ~ spec.key ~ '?' ~ params.query_string(sort=c.key, dir=next_dir, page=None) %}
+            <a href="{{ url }}" hx-get="{{ url }}" hx-target="#table" hx-swap="outerHTML" hx-push-url="true">
+              {{ c.label }}{% if params.sort == c.key %} {{ '▲' if params.direction == 'asc' else '▼' }}{% endif %}
+            </a>
+            {% else %}{{ c.label }}{% endif %}
+          </th>
+          {% endfor %}
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in page.rows %}
+        <tr>
+          {% for c in spec.columns %}
+          {% set v = row|attr(c.key) %}
+          <td>
+            {%- if c.fmt == 'bytes' %}{{ v|fmt_bytes }}
+            {%- elif c.fmt == 'datetime' %}{{ v|fmt_dt }}
+            {%- elif c.fmt == 'bool' %}{{ 'да' if v else 'нет' }}
+            {%- elif c.fmt == 'hash' %}<code title="{{ v or '' }}">{{ (v or '')[:12] }}</code>
+            {%- else %}{{ '' if v is none else v }}{% endif -%}
+          </td>
+          {% endfor %}
+          <td class="whitespace-nowrap">
+            {% if spec.key == 'sources' %}
+            <form method="post" action="/catalog/sources/{{ row.id }}/test" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-xs btn-ghost" type="submit">Проверить</button>
+            </form>
+            {% if can_edit %}
+            <form method="post" action="/catalog/sources/{{ row.id }}/scan" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-xs btn-outline" type="submit">Сканировать</button>
+            </form>
+            {% endif %}
+            {% endif %}
+            {% if can_edit and spec.creatable %}
+            <a class="btn btn-xs" href="/catalog/{{ spec.key }}/{{ row.id }}/edit">Изменить</a>
+            {% endif %}
+            {% if can_edit and spec.deletable %}
+            <form method="post" action="/catalog/{{ spec.key }}/{{ row.id }}/delete" class="inline"
+                  onsubmit="return confirm('Удалить запись?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-xs btn-error btn-outline" type="submit">Удалить</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ spec.columns|length + 1 }}" class="text-center py-6">Ничего не найдено.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="flex items-center justify-between mt-3">
+    <span class="text-sm">Всего: {{ page.total }}</span>
+    <div class="join">
+      {% if params.page > 1 %}
+      {% set url = '/catalog/' ~ spec.key ~ '?' ~ params.query_string(page=params.page - 1) %}
+      <a class="btn btn-sm join-item" href="{{ url }}" hx-get="{{ url }}" hx-target="#table" hx-swap="outerHTML" hx-push-url="true">←</a>
+      {% endif %}
+      <span class="btn btn-sm join-item no-animation">{{ params.page }} / {{ page.pages }}</span>
+      {% if params.page < page.pages %}
+      {% set url = '/catalog/' ~ spec.key ~ '?' ~ params.query_string(page=params.page + 1) %}
+      <a class="btn btn-sm join-item" href="{{ url }}" hx-get="{{ url }}" hx-target="#table" hx-swap="outerHTML" hx-push-url="true">→</a>
+      {% endif %}
+    </div>
+  </div>
+</div>

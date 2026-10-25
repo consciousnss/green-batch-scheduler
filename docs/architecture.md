@@ -58,7 +58,11 @@ FastAPI, SQLAlchemy и Celery. Их вызывает `experiments.service`/`task
 class SourceConnector(Protocol):
     kind: str
     def test_connection(self) -> None: ...              # бросает SourceUnavailable
-    def scan(self) -> Iterator[ObjectMeta]: ...          # name, type, size, owner, ctime, mtime, atime, sha256
+    def count(self) -> int | None: ...                   # для прогресса; None — неизвестно (S3)
+    def scan(self) -> Iterator[ObjectMeta]: ...          # path, name, type, size, owner, ctime, mtime, atime, sha256, category
+
+# SwfTraceSource не реализует SourceConnector: он выдаёт задания (parse() → ParsedTrace), а не объекты.
+# FsSource принимает только каталоги внутри DATASETS_DIR (защита от сканирования произвольных путей).
 
 class Scheduler(Protocol):
     name: str

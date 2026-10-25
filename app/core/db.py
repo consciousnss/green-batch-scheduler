@@ -56,6 +56,14 @@ def reset_engine() -> None:
     _sessionmaker = None
 
 
+async def dispose_engine() -> None:
+    global _engine, _sessionmaker
+    if _engine is not None:
+        await _engine.dispose()
+    _engine = None
+    _sessionmaker = None
+
+
 @asynccontextmanager
 async def session_scope() -> AsyncIterator[AsyncSession]:
     get_engine()

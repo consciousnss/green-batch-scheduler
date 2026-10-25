@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Сканирование{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow max-w-2xl">
+  <div class="card-body">
+    <h1 class="card-title">Сканирование источника{% if source %} «{{ source }}»{% endif %}</h1>
+    {% include "inventory/scan_progress.html" %}
+    <div class="flex gap-2 mt-2">
+      <a class="btn" href="/catalog/sources">К источникам</a>
+      <a class="btn btn-outline" href="/catalog/datasets">К датасетам</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

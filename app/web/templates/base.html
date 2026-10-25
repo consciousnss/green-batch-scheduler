@@ -13,9 +13,9 @@
   <div class="navbar bg-base-100 shadow">
     <div class="flex-1">
       <a class="btn btn-ghost text-xl" href="/">Green Batch Scheduler</a>
-      <ul class="menu menu-horizontal px-1">
+      <ul class="menu menu-horizontal px-1 flex-wrap">
         {% for item in menu %}
-        <li><a href="{{ item.href }}" {% if request.url.path == item.href %}class="active"{% endif %}>{{ item.label }}</a></li>
+        <li><a href="{{ item.href }}" {% if item.active(request.url.path) %}class="active"{% endif %}>{{ item.label }}</a></li>
         {% endfor %}
       </ul>
     </div>

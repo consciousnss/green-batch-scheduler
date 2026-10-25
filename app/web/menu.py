@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from app.auth.models import Role
+from app.catalog.registry import DATASETS, JOBS, NODE_PROFILES, SOURCES, TARIFFS, TRACES
 
 
 @dataclass(frozen=True)
@@ -9,9 +10,18 @@ class MenuItem:
     href: str
     roles: frozenset[Role] | None = None  # None — всем вошедшим
 
+    def active(self, path: str) -> bool:
+        return path == self.href or (self.href != "/" and path.startswith(self.href + "/"))
+
 
 MENU: tuple[MenuItem, ...] = (
     MenuItem("Главная", "/"),
+    MenuItem(DATASETS.title, f"/catalog/{DATASETS.key}", DATASETS.view_roles | {Role.OWNER}),
+    MenuItem(JOBS.title, f"/catalog/{JOBS.key}", JOBS.view_roles | {Role.OWNER}),
+    MenuItem(SOURCES.title, f"/catalog/{SOURCES.key}", SOURCES.view_roles),
+    MenuItem(TRACES.title, f"/catalog/{TRACES.key}", TRACES.view_roles),
+    MenuItem(NODE_PROFILES.title, f"/catalog/{NODE_PROFILES.key}", NODE_PROFILES.view_roles),
+    MenuItem(TARIFFS.title, f"/catalog/{TARIFFS.key}", TARIFFS.view_roles),
     MenuItem("Пользователи", "/admin/users", frozenset({Role.ADMIN})),
     MenuItem("Журналы", "/audit", frozenset({Role.ADMIN, Role.AUDITOR})),
     MenuItem("Об авторе", "/about"),

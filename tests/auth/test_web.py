@@ -75,6 +75,18 @@ def test_login_rate_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -
     assert "Слишком много неудачных попыток" in response.text
 
 
+def test_login_rate_limit_can_be_disabled(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LOGIN_RATE_LIMIT_ENABLED", "false")
+    monkeypatch.setenv("LOGIN_MAX_FAILURES", "2")
+    get_settings.cache_clear()
+    make_user("alice", Role.OWNER)
+    for _ in range(4):
+        assert login(client, "alice", "wrong-password") == 401
+    assert login(client, "alice") == 303
+
+
 def test_csrf_required_for_post(client: TestClient) -> None:
     logged_in(client, Role.ADMIN)
     assert client.post("/logout").status_code == 403
