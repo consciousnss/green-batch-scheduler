@@ -5,6 +5,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+import app.experiments.models  # noqa: F401  (внешний ключ на sim.experiments)
 from app.core.clock import utcnow
 from app.core.db import Audited, Base
 
