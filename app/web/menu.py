@@ -35,6 +35,8 @@ MENU: tuple[MenuItem, ...] = (
         STORAGE_PROFILES.title, f"/catalog/{STORAGE_PROFILES.key}", STORAGE_PROFILES.view_roles
     ),
     MenuItem(METRICS.title, f"/catalog/{METRICS.key}", METRICS.view_roles),
+    MenuItem("Избыточность", "/redundancy", frozenset({Role.PLANNER, Role.ADMIN, Role.AUDITOR})),
+    MenuItem("Стоимость хранения", "/costs", frozenset({Role.PLANNER, Role.ADMIN, Role.AUDITOR})),
     MenuItem("Эксперименты", "/experiments", frozenset({Role.PLANNER, Role.ADMIN, Role.AUDITOR})),
     MenuItem("Пользователи", "/admin/users", frozenset({Role.ADMIN})),
     MenuItem("Журналы", "/audit", frozenset({Role.ADMIN, Role.AUDITOR})),
