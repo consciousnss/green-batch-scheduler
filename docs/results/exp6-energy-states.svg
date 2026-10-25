@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" font-family="sans-serif" font-size="12">
+<rect width="720" height="380" fill="#ffffff"/>
+<text x="360.0" y="24" text-anchor="middle" font-size="15" font-weight="bold">Энергия объекта по состояниям узлов</text>
+<line x1="70" x2="700" y1="310.0" y2="310.0" stroke="#dddddd"/><text x="64" y="314.0" text-anchor="end">0</text>
+<line x1="70" x2="700" y1="258.0" y2="258.0" stroke="#dddddd"/><text x="64" y="262.0" text-anchor="end">2.33e+03</text>
+<line x1="70" x2="700" y1="206.0" y2="206.0" stroke="#dddddd"/><text x="64" y="210.0" text-anchor="end">4.67e+03</text>
+<line x1="70" x2="700" y1="154.0" y2="154.0" stroke="#dddddd"/><text x="64" y="158.0" text-anchor="end">7e+03</text>
+<line x1="70" x2="700" y1="102.0" y2="102.0" stroke="#dddddd"/><text x="64" y="106.0" text-anchor="end">9.33e+03</text>
+<line x1="70" x2="700" y1="50.0" y2="50.0" stroke="#dddddd"/><text x="64" y="54.0" text-anchor="end">1.17e+04</text>
+<text x="16" y="180.0" text-anchor="middle" transform="rotate(-90 16 180.0)">кВт·ч</text>
+<text x="133.0" y="328" text-anchor="middle">S0</text>
+<rect x="95.2" y="90.1" width="75.6" height="219.9" fill="#2f6f9f"><title>работа</title></rect>
+<rect x="95.2" y="73.6" width="75.6" height="16.5" fill="#e08a1e"><title>простой</title></rect>
+<rect x="95.2" y="73.6" width="75.6" height="0.0" fill="#3a9d5d"><title>загрузка/выключение</title></rect>
+<rect x="95.2" y="73.6" width="75.6" height="0.0" fill="#b04a8f"><title>выключен</title></rect>
+<text x="259.0" y="328" text-anchor="middle">S1</text>
+<rect x="221.2" y="92.5" width="75.6" height="217.5" fill="#2f6f9f"><title>работа</title></rect>
+<rect x="221.2" y="73.6" width="75.6" height="18.8" fill="#e08a1e"><title>простой</title></rect>
+<rect x="221.2" y="73.6" width="75.6" height="0.0" fill="#3a9d5d"><title>загрузка/выключение</title></rect>
+<rect x="221.2" y="73.6" width="75.6" height="0.0" fill="#b04a8f"><title>выключен</title></rect>
+<text x="385.0" y="328" text-anchor="middle">S2</text>
+<rect x="347.2" y="93.7" width="75.6" height="216.3" fill="#2f6f9f"><title>работа</title></rect>
+<rect x="347.2" y="92.2" width="75.6" height="1.5" fill="#e08a1e"><title>простой</title></rect>
+<rect x="347.2" y="91.9" width="75.6" height="0.3" fill="#3a9d5d"><title>загрузка/выключение</title></rect>
+<rect x="347.2" y="91.0" width="75.6" height="0.9" fill="#b04a8f"><title>выключен</title></rect>
+<text x="511.0" y="328" text-anchor="middle">S3</text>
+<rect x="473.2" y="95.1" width="75.6" height="214.9" fill="#2f6f9f"><title>работа</title></rect>
+<rect x="473.2" y="93.3" width="75.6" height="1.8" fill="#e08a1e"><title>простой</title></rect>
+<rect x="473.2" y="93.0" width="75.6" height="0.3" fill="#3a9d5d"><title>загрузка/выключение</title></rect>
+<rect x="473.2" y="92.0" width="75.6" height="1.0" fill="#b04a8f"><title>выключен</title></rect>
+<text x="637.0" y="328" text-anchor="middle">S4</text>
+<rect x="599.2" y="95.7" width="75.6" height="214.3" fill="#2f6f9f"><title>работа</title></rect>
+<rect x="599.2" y="93.9" width="75.6" height="1.9" fill="#e08a1e"><title>простой</title></rect>
+<rect x="599.2" y="93.5" width="75.6" height="0.3" fill="#3a9d5d"><title>загрузка/выключение</title></rect>
+<rect x="599.2" y="92.5" width="75.6" height="1.0" fill="#b04a8f"><title>выключен</title></rect>
+<line x1="70" x2="700" y1="310.0" y2="310.0" stroke="#333333"/>
+<rect x="70" y="358" width="12" height="12" fill="#2f6f9f"/><text x="87" y="368">работа</text>
+<rect x="220" y="358" width="12" height="12" fill="#e08a1e"/><text x="237" y="368">простой</text>
+<rect x="370" y="358" width="12" height="12" fill="#3a9d5d"/><text x="387" y="368">загрузка/выключение</text>
+<rect x="520" y="358" width="12" height="12" fill="#b04a8f"/><text x="537" y="368">выключен</text>
+</svg>
