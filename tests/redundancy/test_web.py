@@ -7,7 +7,7 @@ from app.auth import seed
 from app.auth.models import Role
 from app.main import create_app
 from tests.conftest import run
-from tests.redundancy.test_service import _report, manifest  # noqa: F401  (фикстура)
+from tests.redundancy.test_service import CLOCK, _report, manifest  # noqa: F401  (фикстура)
 from tests.web.helpers import csrf_from, login, make_user
 
 
@@ -39,7 +39,10 @@ def test_view_rbac(
     assert client.get(path).status_code == status
 
 
-def test_tabs_show_planted_findings(client: TestClient, demo: dict[str, Any]) -> None:
+def test_tabs_show_planted_findings(
+    client: TestClient, demo: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.redundancy.service.SystemClock", lambda: CLOCK)
     as_role(client, Role.PLANNER)
     assert "archive_old/sensors_2026_02.csv" in client.get("/redundancy?tab=duplicates").text
     assert "models/forecast_v3.pkl" in client.get("/redundancy?tab=versions").text
