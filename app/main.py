@@ -48,7 +48,7 @@ def create_app() -> FastAPI:
         secret_key=settings.secret_key,
         max_age=settings.session_max_age_s,
         same_site="lax",
-        https_only=False,  # TODO(M8): включить за TLS-терминатором на демо-стенде
+        https_only=settings.session_https_only,
     )
     return app
 

@@ -28,9 +28,12 @@ from app.backup.manifest import (
 )
 from app.backup.models import Backup, BackupFile, Restore
 from app.backup.targets import BackupTarget, LocalTarget, S3Target
+from app.catalog.models import Dataset, Source
 from app.core.clock import Clock, SystemClock
 from app.core.config import Settings, get_settings
+from app.core.crypto import Crypto, get_crypto
 from app.core.errors import AppError, BackupIntegrityError, Conflict, NotFound, ValidationFailed
+from app.inventory.service import resolve_fs_path
 
 MANIFEST_KEY = "{uid}/manifest.enc"
 OBJECT_KEY = "{uid}/objects/{path}.enc"
@@ -503,3 +506,78 @@ async def run_restore(
     record.finished_at = clock.now()
     await session.commit()
     return record
+
+
+# --- Покрытие данных копиями (метрика d_unbacked_share) ---------------------------
+
+
+async def latest_state(session: AsyncSession) -> dict[str, str] | None:
+    """Путь в копии → SHA-256 по состоянию последней завершённой цепочки; None — копий нет."""
+    backup = await session.scalar(
+        select(Backup).where(Backup.status == "done").order_by(Backup.id.desc()).limit(1)
+    )
+    if backup is None:
+        return None
+    state: dict[str, str | None] = {}
+    seen: set[str] = set()
+    while backup is not None and backup.uid not in seen:
+        seen.add(backup.uid)
+        for row in await session.scalars(
+            select(BackupFile).where(BackupFile.backup_id == backup.id)
+        ):
+            state.setdefault(row.path, None if row.state == "deleted" else row.sha256)
+        backup = (
+            await session.scalar(select(Backup).where(Backup.uid == backup.parent_uid))
+            if backup.parent_uid
+            else None
+        )
+    return {path: sha for path, sha in state.items() if sha is not None}
+
+
+def _source_prefix(source: Source, crypto: Crypto, datasets_dir: Path) -> str | None:
+    """Путь каталога источника относительно DATASETS_DIR; None — источник не копируется."""
+    if source.kind != "fs":
+        return None
+    root = resolve_fs_path(crypto.decrypt_json(source.params_encrypted)["path"])
+    relative = root.relative_to(datasets_dir.resolve()).as_posix()
+    return "" if relative == "." else relative + "/"
+
+
+async def unbacked_bytes(
+    session: AsyncSession, settings: Settings | None = None, crypto: Crypto | None = None
+) -> int:
+    """Объём активных датасетов, которых нет в последней копии или чей хеш в ней отличается."""
+    rows = (
+        await session.execute(
+            select(Dataset.source_id, Dataset.path, Dataset.size_bytes, Dataset.sha256).where(
+                Dataset.status == "active"
+            )
+        )
+    ).all()
+    state = await latest_state(session)
+    if state is None:
+        return sum(r.size_bytes or 0 for r in rows)
+    settings = settings or get_settings()
+    prefixes: dict[int, str | None] = {}
+    try:
+        crypto = crypto or get_crypto()
+    except AppError:
+        crypto = None  # нет FERNET_KEY: параметры источников не прочитать, покрытие неизвестно
+    for source in await session.scalars(select(Source)):
+        try:
+            prefixes[source.id] = (
+                _source_prefix(source, crypto, settings.datasets_dir) if crypto else None
+            )
+        except AppError:
+            prefixes[source.id] = None
+    uncovered = 0
+    for r in rows:
+        prefix = prefixes.get(r.source_id) if r.source_id is not None else None
+        covered = (
+            prefix is not None
+            and r.sha256 is not None
+            and state.get(f"{FILES_PREFIX}{prefix}{r.path}") == r.sha256
+        )
+        if not covered:
+            uncovered += r.size_bytes or 0
+    return uncovered

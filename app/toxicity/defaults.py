@@ -49,6 +49,22 @@ DEFAULT_GROUP_B: tuple[MetricDef, ...] = (
         group=GROUP_B,
     ),
     _m("d_anomaly_share", "Доля аномальных записей", "доля", 0.01, 0.10, group=GROUP_B),
+    _m(
+        "d_overdue_share",
+        "Доля данных с истёкшим сроком хранения",
+        "доля",
+        0.02,
+        0.20,
+        group=GROUP_B,
+    ),
+    _m(
+        "d_unbacked_share",
+        "Доля данных вне актуальной резервной копии",
+        "доля",
+        0.05,
+        0.50,
+        group=GROUP_B,
+    ),
 )
 
 ALL_DEFAULTS: tuple[MetricDef, ...] = DEFAULT_GROUP_A + DEFAULT_GROUP_B

@@ -13,6 +13,14 @@
   </div>
   <div class="flex gap-2">
     <a class="btn" href="/experiments">К списку</a>
+    <div class="dropdown dropdown-end">
+      <div tabindex="0" role="button" class="btn btn-outline">Выгрузить CSV</div>
+      <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-10 w-56 p-2 shadow">
+        <li><a href="/experiments/{{ experiment.id }}/export/runs.csv">Итоги по стратегиям</a></li>
+        <li><a href="/experiments/{{ experiment.id }}/export/metrics.csv">Значения метрик</a></li>
+        {% if sensitivity %}<li><a href="/experiments/{{ experiment.id }}/export/sensitivity.csv">Чувствительность</a></li>{% endif %}
+      </ul>
+    </div>
     {% if can_run %}<a class="btn btn-outline" href="/experiments/new?copy_of={{ experiment.id }}">Повторить с этими настройками</a>{% endif %}
   </div>
 </div>
@@ -53,6 +61,28 @@
   {% endif %}
 </div></div>
 
+<div class="card bg-base-100 shadow mb-4"><div class="card-body">
+  <h2 class="card-title">Чувствительность к весам</h2>
+  {% if sensitivity %}
+  <p>Базовое ранжирование (веса из каталога метрик): <b>{{ sensitivity.base_ranking|join(' > ') }}</b>.
+    {% if sensitivity.stable %}<span class="badge badge-success">лидер {{ sensitivity.base_leader }} устойчив</span>
+    {% else %}<span class="badge badge-warning">лидер зависит от весов</span>{% endif %}</p>
+  <p class="text-sm">Случайные веса ({{ sensitivity.monte_carlo.runs }} наборов, seed = {{ experiment.seed }}): первое место —
+    {% for c, share in sensitivity.monte_carlo.first_place_share.items() %}{{ c }} {{ '%.1f'|format(share * 100) }} %{% if not loop.last %}, {% endif %}{% endfor %};
+    τ Кендалла к базовому: в среднем {{ '%.2f'|format(sensitivity.monte_carlo.mean_tau) }}, минимум {{ '%.2f'|format(sensitivity.monte_carlo.min_tau) }}.</p>
+  {% if sensitivity.leader_changes_in %}<p class="text-sm">Лидер меняется в сценариях: {{ sensitivity.leader_changes_in|join(', ') }}.</p>{% endif %}
+  <div class="overflow-x-auto max-h-96"><table class="table table-xs table-pin-rows">
+    <thead><tr><th>Сценарий</th><th>Лидер</th><th class="text-right">τ</th><th>Ранжирование</th></tr></thead>
+    <tbody>{% for s in sensitivity.scenarios %}
+      <tr {% if s.leader != sensitivity.base_leader %}class="text-warning"{% endif %}><td title="{{ s.description }}">{{ s.name }}</td><td>{{ s.leader }}</td><td class="text-right">{{ '%.2f'|format(s.tau) }}</td><td>{{ s.ranking|join(' > ') }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="text-sm opacity-70">Индекс пересчитан по сохранённым значениям метрик при других весах; профили «energy» и «sla» — сценарии анализа, не экспертные оценки.</p>
+  {% else %}
+  <p class="opacity-70">Для анализа нужно не менее двух стратегий в эксперименте.</p>
+  {% endif %}
+</div></div>
+
 <div class="grid lg:grid-cols-2 gap-4">
   <div class="card bg-base-100 shadow lg:col-span-2"><div class="card-body"><h2 class="card-title">Мощность объекта во времени</h2><div id="chart-power" style="height:340px"></div></div></div>
   <div class="card bg-base-100 shadow"><div class="card-body"><h2 class="card-title">Энергия по состояниям узлов, кВт·ч</h2><div id="chart-states" style="height:320px"></div></div></div>
@@ -68,7 +98,7 @@
     return;
   }
   const data = JSON.parse(document.getElementById("chart-data").textContent);
-  const make = (id, option) => { const c = echarts.init(document.getElementById(id)); c.setOption(option); window.addEventListener("resize", () => c.resize()); };
+  const make = (id, option) => { const c = echarts.init(document.getElementById(id)); c.setOption(Object.assign({toolbox: {feature: {saveAsImage: {title: "Сохранить изображение"}}}}, option)); window.addEventListener("resize", () => c.resize()); };
   const STATES = {busy: "работа", idle: "простой", boot: "загрузка/выключение", off: "выключен"};
   make("chart-power", {
     tooltip: {trigger: "axis"}, legend: {top: 0}, grid: {left: 55, right: 20, top: 40, bottom: 55},

@@ -56,7 +56,7 @@ def test_group_b_and_repeats_enter_the_index(setup: dict[str, int]) -> None:
     _execute(experiment_id)
     r = _result(experiment_id)
     assert r["exp"].status == "done" and r["exp"].data_stats["duplicate_bytes"] > 0
-    assert len(r["metrics"]) == 5 * 15
+    assert len(r["metrics"]) == 5 * 17
     assert 0 < r["metrics"][("S0", "c_redundant_energy")] < 1
     assert r["metrics"][("S0", "d_dup_share")] == r["metrics"][("S3", "d_dup_share")] > 0
     run0 = r["runs"][0]
@@ -86,5 +86,5 @@ def test_without_inputs_repeat_metric_is_skipped_but_group_b_works(setup: dict[s
     _execute(experiment_id)
     r = _result(experiment_id)
     assert ("S0", "c_redundant_energy") not in r["metrics"]
-    assert ("S0", "d_dark_share") in r["metrics"] and len(r["metrics"]) == 5 * 14
+    assert ("S0", "d_dark_share") in r["metrics"] and len(r["metrics"]) == 5 * 16
     assert "cache_repeats" not in {x.kind for x in r["recs"]}

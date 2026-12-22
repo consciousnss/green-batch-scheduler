@@ -22,3 +22,14 @@ def test_import_dir_is_idempotent_and_isolates_errors(tmp_path: Path) -> None:
     assert first["imp-bad.swf"].startswith("ошибка")
     assert run(import_dir(tmp_path))["imp-a.swf"] == "уже импортирована"
     assert _count() == 1
+
+
+def test_unpacked_swf_is_skipped_when_archive_exists(tmp_path: Path) -> None:
+    import gzip
+
+    from app.inventory.import_traces import list_traces
+
+    (tmp_path / "kth.swf").write_text(SWF)
+    (tmp_path / "kth.swf.gz").write_bytes(gzip.compress(SWF.encode()))
+    (tmp_path / "other.swf").write_text(SWF)
+    assert [p.name for p in list_traces(tmp_path)] == ["kth.swf.gz", "other.swf"]

@@ -16,10 +16,12 @@ from app.costs import service as costs_service
 from app.experiments.models import Experiment, PowerPoint, Run, RunMetric
 from app.experiments.runner import DataContext, ExperimentOutcome, downsample_power, run_experiment
 from app.experiments.schemas import ExperimentIn
+from app.experiments.sensitivity import SensitivityReport, run_sensitivity
 from app.redundancy import service as redundancy_service
 from app.scheduling.params import StrategyParams
 from app.simulator.model import ClusterConfig, JobSpec, NodeProfileSpec, SimConfig
 from app.simulator.tariff import TariffModel, TariffZone
+from app.toxicity.defaults import W_COMPUTE, W_DATA
 from app.toxicity.metrics import MetricDef
 from app.toxicity.models import Recommendation
 from app.toxicity.service import load_definitions
@@ -357,3 +359,41 @@ async def load_comparison(session: AsyncSession, experiment: Experiment) -> dict
             "index": {r.strategy: round(r.index or 0, 4) for r in runs},
         },
     }
+
+
+async def load_run_values(
+    session: AsyncSession, experiment: Experiment
+) -> dict[str, dict[str, float]]:
+    """Значения всех метрик по стратегиям эксперимента: {стратегия: {метрика: значение}}."""
+    runs = (
+        await session.scalars(
+            select(Run).where(Run.experiment_id == experiment.id).order_by(Run.id)
+        )
+    ).all()
+    values: dict[str, dict[str, float]] = {}
+    for run in runs:
+        rows = await session.scalars(select(RunMetric).where(RunMetric.run_id == run.id))
+        values[run.strategy] = {m.metric: m.value for m in rows}
+    return values
+
+
+async def load_sensitivity(
+    session: AsyncSession, experiment: Experiment
+) -> SensitivityReport | None:
+    """Анализ чувствительности по сохранённым метрикам; None — прогонов меньше двух."""
+    values = await load_run_values(session, experiment)
+    if len(values) < 2:
+        return None
+    first = await session.scalar(
+        select(Run).where(Run.experiment_id == experiment.id).order_by(Run.id).limit(1)
+    )
+    assert first is not None
+    baseline = "S0" if "S0" in values else next(iter(values))
+    return run_sensitivity(
+        values,
+        baseline,
+        definitions_from_snapshot(experiment),
+        w_compute=float(first.details.get("w_compute", W_COMPUTE)),
+        w_data=float(first.details.get("w_data", W_DATA)),
+        seed=experiment.seed,
+    )
